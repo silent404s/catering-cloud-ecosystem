@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Lacak Pengiriman & POD — Elisabeth's Kitchen</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/app/shared/style.css">
+</head>
+<body>
+  <div class="app-shell">
+    <aside id="app-sidebar" class="app-sidebar"></aside>
+    <div class="app-main">
+      <header id="app-topbar" class="app-topbar"></header>
+      <main class="app-content">
+        <section class="panel">
+          <div class="panel-head">
+            <h2>Status Pengantaran Hari Ini</h2>
+            <span class="badge badge-ok">Kurir #04 · Mas Budi Santoso</span>
+          </div>
+          <p>Update GPS kurir berjalan otomatis setiap 20 detik selama shift aktif. Berikut bukti serah terima (POD) ber-watermark terbaru untuk alamat Anda:</p>
+          <div id="pod-list" class="table-wrap"></div>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <script src="/app/shared/storage.js"></script>
+  <script src="/app/shared/auth.js"></script>
+  <script src="/app/shared/shell.js"></script>
+  <script>
+    const session = EKShell.mount('pelanggan', 'Lacak Pengiriman & Bukti POD');
+    if (session) {
+      const pods = EKStore.get(EKStore.KEYS.POD, []).filter(p => p.customerId === session.customerId);
+      document.getElementById('pod-list').innerHTML = `
+        <table class="data-table">
+          <thead><tr><th>Waktu WIB</th><th>Alamat & Titik</th><th>Paket & Wadah</th><th>Foto Wajib</th><th>Status</th><th>Peta</th></tr></thead>
+          <tbody>
+            ${pods.map(p => `
+              <tr>
+                <td><strong>${p.timestamp}</strong></td>
+                <td>${p.address}<br><span style="font-size:0.85rem;color:var(--ink-soft);">GPS: ${p.coordinates} (Jarak ${p.distanceMeters}m dari pin)</span></td>
+                <td>${p.packageCount} Paket (${p.packagingType})<br>Rantang ditarik: ${p.rantangRetrieved}</td>
+                <td><span class="badge badge-ok">${p.photoCount} Foto Watermark</span></td>
+                <td><span class="badge badge-ok">${p.status}</span></td>
+                <td><a class="btn btn-secondary btn-sm" target="_blank" rel="noopener noreferrer" href="https://www.google.com/maps?q=${encodeURIComponent(p.coordinates)}">Buka Maps</a></td>
+              </tr>
+            `).join('') || '<tr><td colspan="6">Belum ada riwayat POD hari ini.</td></tr>'}
+          </tbody>
+        </table>
+      `;
+    }
+  </script>
+</body>
+</html>

@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Moderasi Review Pelanggan — Elisabeth's Kitchen</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/app/shared/style.css">
+</head>
+<body>
+  <div class="app-shell">
+    <aside id="app-sidebar" class="app-sidebar"></aside>
+    <div class="app-main">
+      <header id="app-topbar" class="app-topbar"></header>
+      <main class="app-content">
+        <section class="panel">
+          <div class="panel-head">
+            <h2>Inbox Review Harian (ACC ke Website / SKIP ke Pipeline Dapur)</h2>
+            <select id="rev-filter" style="min-height:40px;padding:6px 12px;border:1px solid var(--border);background:var(--bg);">
+              <option value="ALL">Semua Review</option>
+              <option value="PENDING">Menunggu Moderasi</option>
+              <option value="ACC">Sudah ACC (Tayang Website)</option>
+              <option value="SKIP">SKIP (Pipeline Perbaikan Dapur)</option>
+            </select>
+          </div>
+          <div id="rev-table" class="table-wrap"></div>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <script src="/app/shared/storage.js"></script>
+  <script src="/app/shared/auth.js"></script>
+  <script src="/app/shared/shell.js"></script>
+  <script>
+    const session = EKShell.mount('admin', 'Moderasi Review Pelanggan');
+    if (session) {
+      const render = () => {
+        const f = document.getElementById('rev-filter').value;
+        let list = EKStore.get(EKStore.KEYS.REVIEWS, []);
+        if (f !== 'ALL') list = list.filter(r => r.status === f);
+
+        document.getElementById('rev-table').innerHTML = `
+          <table class="data-table">
+            <thead><tr><th>Pelanggan (Preview Sensor Web)</th><th>Rating & Tag</th><th>Komentar & Menu</th><th>Status</th><th>Aksi</th></tr></thead>
+            <tbody>
+              ${list.map(r => `
+                <tr>
+                  <td><strong>${r.customerName}</strong><br><span style="font-size:0.84rem;color:var(--ink-soft);">Tampil di Web: <strong>${EKStore.censorName(r.customerName)}</strong></span></td>
+                  <td><strong>${r.rating}/5</strong><br><span style="font-size:0.82rem;">${(r.tags || []).join(', ')}</span></td>
+                  <td>"${r.comment}"<br><span style="font-size:0.82rem;color:var(--ink-soft);">${r.menu} · ${r.date}</span></td>
+                  <td><span class="badge ${r.status === 'ACC' ? 'badge-ok' : r.status === 'SKIP' ? 'badge-danger' : 'badge-warn'}">${r.status}</span></td>
+                  <td style="display:flex;gap:6px;flex-wrap:wrap;">
+                    <button type="button" class="btn btn-ok btn-sm" onclick="moderate('${r.id}','ACC')">ACC ke Web</button>
+                    <button type="button" class="btn btn-danger btn-sm" onclick="moderate('${r.id}','SKIP')">SKIP → Dapur</button>
+                  </td>
+                </tr>
+              `).join('')}
+            </tbody>
+          </table>
+        `;
+      };
+
+      window.moderate = (id, status) => {
+        const list = EKStore.get(EKStore.KEYS.REVIEWS, []);
+        const item = list.find(r => r.id === id);
+        if (!item) return;
+        item.status = status;
+        EKStore.set(EKStore.KEYS.REVIEWS, list);
+        EKStore.appendAudit(session.name, session.role, 'MODERATE_REVIEW_' + status, id, `Review ${item.customerName} → ${status}`);
+        render();
+      };
+
+      document.getElementById('rev-filter').addEventListener('change', render);
+      render();
+    }
+  </script>
+</body>
+</html>

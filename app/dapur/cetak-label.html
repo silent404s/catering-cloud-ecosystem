@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Cetak Label Barcode 80mm — Elisabeth's Kitchen</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/app/shared/style.css">
+</head>
+<body>
+  <div class="app-shell">
+    <aside id="app-sidebar" class="app-sidebar"></aside>
+    <div class="app-main">
+      <header id="app-topbar" class="app-topbar"></header>
+      <main class="app-content">
+        <section class="panel no-print">
+          <div class="panel-head">
+            <h2>Filter Klaster & Cetak Stiker Thermal 80mm</h2>
+            <div style="display:flex;gap:10px;flex-wrap:wrap;">
+              <select id="filter-courier" style="min-height:40px;padding:6px 12px;border:1px solid var(--border);background:var(--bg);">
+                <option value="ALL">Semua Klaster Kurir</option>
+              </select>
+              <button type="button" onclick="window.print()" class="btn btn-primary btn-sm">Cetak Massal (Thermal 80mm)</button>
+            </div>
+          </div>
+          <p style="margin:0;color:var(--ink-soft);">Stiker otomatis diurutkan berdasarkan nomor stop kurir agar tim packing menyusun kantong dari stop terakhir ke stop pertama.</p>
+        </section>
+
+        <section id="labels-container" class="label-sheet"></section>
+      </main>
+    </div>
+  </div>
+
+  <script src="/app/shared/storage.js"></script>
+  <script src="/app/shared/auth.js"></script>
+  <script src="/app/shared/shell.js"></script>
+  <script>
+    const session = EKShell.mount('dapur', 'Cetak Label Barcode 80mm');
+    if (session) {
+      const couriers = EKStore.get(EKStore.KEYS.COURIERS, []);
+      const sel = document.getElementById('filter-courier');
+      couriers.forEach(c => {
+        const o = document.createElement('option'); o.value = c.id; o.textContent = `${c.id} — ${c.name} (${c.cluster})`; sel.appendChild(o);
+      });
+
+      const render = () => {
+        const chosen = sel.value;
+        const customers = EKStore.get(EKStore.KEYS.CUSTOMERS, [])
+          .filter(c => (c.status === 'active' || c.status === 'trial') && (chosen === 'ALL' || c.courierId === chosen))
+          .sort((a, b) => (a.stopNo || 99) - (b.stopNo || 99));
+
+        const container = document.getElementById('labels-container');
+        container.innerHTML = '';
+        customers.forEach(c => {
+          const total = Number(c.packageCount || 1);
+          const p = c.preferences || {};
+          const flags = [];
+          if (p.spiceLevel === 'non-pedas-balita') flags.push('NON-PEDAS BALITA');
+          if (p.sambalSeparated) flags.push('SAMBAL PISAH');
+          if ((p.meatRestrictions || []).includes('no-beef')) flags.push('NO SAPI → AYAM');
+          if ((p.meatRestrictions || []).includes('no-seafood')) flags.push('NO SEAFOOD');
+          if ((p.allergies || []).length) flags.push('ALERGI: ' + p.allergies.join(','));
+
+          for (let i = 1; i <= total; i++) {
+            const div = document.createElement('article');
+            div.className = 'thermal-label';
+            div.innerHTML = `
+              <div style="display:flex;justify-content:space-between;font-weight:700;border-bottom:1px solid #000;padding-bottom:6px;margin-bottom:8px;">
+                <span>${c.courierId} · STOP #${c.stopNo || 1}</span>
+                <span>PAKET ${i}/${total}</span>
+              </div>
+              <div style="font-size:1.05rem;font-weight:700;">${c.name}</div>
+              <div style="font-size:0.85rem;margin:4px 0;">${c.locationType === 'apartment' ? '[APARTEMEN] ' : '[RUMAH] '}${c.addressDetail}</div>
+              <div style="margin:8px 0;font-weight:700;background:#1E1715;color:#fff;padding:4px 8px;display:inline-block;">
+                ${c.containerType === 'rantang' ? 'RANTANG STAINLESS 304' : 'WADAH SEKALI PAKAI'}
+              </div>
+              <div style="margin-top:6px;font-weight:700;color:#5C1B28;">${flags.join(' · ') || 'REGULER NORMAL'}</div>
+              ${p.customNotes ? `<div style="font-size:0.82rem;margin-top:4px;">Catatan: ${p.customNotes}</div>` : ''}
+              <div style="margin-top:10px;border-top:1px dashed #000;padding-top:6px;font-size:0.8rem;">ID: ${c.id} · QR: ||| || ||| |||| |||</div>
+            `;
+            container.appendChild(div);
+          }
+        });
+      };
+
+      sel.addEventListener('change', render);
+      render();
+    }
+  </script>
+</body>
+</html>

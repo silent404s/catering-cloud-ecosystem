@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Chat Admin CS — Elisabeth's Kitchen</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/app/shared/style.css">
+</head>
+<body>
+  <div class="app-shell">
+    <aside id="app-sidebar" class="app-sidebar"></aside>
+    <div class="app-main">
+      <header id="app-topbar" class="app-topbar"></header>
+      <main class="app-content">
+        <section class="panel">
+          <div class="panel-head">
+            <h2>Pilih Topik Percakapan (Terhubung ke 4 Admin CS)</h2>
+            <span class="badge badge-ok">Privasi Nomor Tersamar (WABA)</span>
+          </div>
+          <div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:16px;">
+            <button type="button" class="btn btn-primary btn-sm ctx-btn" data-ctx="pertanyaan">Pertanyaan Umum & Menu</button>
+            <button type="button" class="btn btn-danger btn-sm ctx-btn" data-ctx="keluhan">Bantuan & Keluhan (Prioritas)</button>
+            <button type="button" class="btn btn-secondary btn-sm ctx-btn" data-ctx="layanan">Pengaturan Layanan & Cuti Darurat</button>
+          </div>
+          <div class="chat-box" style="min-height:380px;">
+            <div id="cust-chat-messages" class="chat-messages"></div>
+            <form id="cust-chat-form" class="chat-compose" style="flex-direction:column;gap:8px;">
+              <div id="cust-enter-confirm" style="display:none;padding:7px 12px;border-radius:6px;background:#FEF9C3;color:#713F12;border:1px solid #FDE047;font-size:0.82rem;font-weight:600;">
+                Konfirmasi Kirim: Tekan <strong>Enter</strong> sekali lagi untuk KIRIM · <strong>Shift+Enter</strong> untuk baris baru · <strong>Esc</strong> untuk batal
+              </div>
+              <div style="display:flex;gap:10px;width:100%;">
+                <textarea id="cust-chat-input" rows="2" required placeholder="Tulis pesan untuk Admin CS (Enter 2x untuk kirim · Shift+Enter baris baru)..." style="flex:1;padding:8px 12px;border:1px solid #CBD5E1;border-radius:6px;resize:vertical;"></textarea>
+                <button type="submit" class="btn btn-primary">Kirim</button>
+              </div>
+            </form>
+          </div>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <script src="/app/shared/storage.js"></script>
+  <script src="/app/shared/auth.js"></script>
+  <script src="/app/shared/shell.js"></script>
+  <script>
+    const session = EKShell.mount('pelanggan', 'Chat Admin CS');
+    if (session) {
+      let activeCtx = 'pertanyaan';
+      const box = document.getElementById('cust-chat-messages');
+
+      const getMyChat = () => {
+        const chats = EKStore.get(EKStore.KEYS.CHATS, []);
+        let chat = chats.find(c => c.customerId === session.customerId);
+        if (!chat) {
+          chat = {
+            id: 'CHAT-' + String(Date.now()).slice(-4),
+            tab: 'pelanggan',
+            context: activeCtx,
+            customerId: session.customerId,
+            senderName: session.name,
+            phoneMasked: EKStore.maskPhone(session.phone),
+            claimedBy: null,
+            messages: [{ from: 'admin', adminName: 'Sistem CS', text: 'Halo! Silakan pilih topik di atas dan tuliskan pesan Anda. Salah satu dari 4 Admin CS kami siap membantu.', time: EKStore.nowWIB() }]
+          };
+          chats.unshift(chat);
+          EKStore.set(EKStore.KEYS.CHATS, chats);
+        }
+        return { chats, chat };
+      };
+
+      const render = () => {
+        const { chat } = getMyChat();
+        box.innerHTML = chat.messages.map(m => `
+          <div class="bubble ${m.from === 'user' ? 'bubble-admin' : 'bubble-user'}">
+            <div><strong>${m.from === 'user' ? 'Anda' : (m.adminName || 'Admin CS')}</strong></div>
+            <div class="bubble-text">${String(m.text || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')}</div>
+            <span class="bubble-time">${m.time}</span>
+          </div>
+        `).join('');
+        box.scrollTop = box.scrollHeight;
+      };
+
+      document.querySelectorAll('.ctx-btn').forEach(b => {
+        b.addEventListener('click', () => { activeCtx = b.dataset.ctx; });
+      });
+
+      const custForm = document.getElementById('cust-chat-form');
+      const custInput = document.getElementById('cust-chat-input');
+      const custConfirm = document.getElementById('cust-enter-confirm');
+      let custWaitEnter = false;
+      let custTimer = null;
+
+      const resetCustConfirm = () => {
+        custWaitEnter = false;
+        custConfirm.style.display = 'none';
+        if (custTimer) { clearTimeout(custTimer); custTimer = null; }
+      };
+
+      custInput.addEventListener('input', resetCustConfirm);
+      custInput.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape' && custWaitEnter) { e.preventDefault(); resetCustConfirm(); return; }
+        if (e.key === 'Enter' && !e.shiftKey) {
+          e.preventDefault();
+          if (!custInput.value.trim()) return;
+          if (!custWaitEnter) {
+            custWaitEnter = true;
+            custConfirm.style.display = 'block';
+            custTimer = setTimeout(resetCustConfirm, 4500);
+          } else {
+            resetCustConfirm();
+            custForm.requestSubmit();
+          }
+        }
+      });
+
+      custForm.addEventListener('submit', (e) => {
+        e.preventDefault();
+        const input = document.getElementById('cust-chat-input');
+        const text = input.value.trim();
+        if (!text) return;
+        const { chats, chat } = getMyChat();
+        chat.context = activeCtx;
+        chat.messages.push({ from: 'user', text: `[${activeCtx.toUpperCase()}] ${text}`, time: EKStore.nowWIB() });
+        EKStore.set(EKStore.KEYS.CHATS, chats);
+        input.value = '';
+        render();
+      });
+
+      window.addEventListener('storage', render);
+      render();
+    }
+  </script>
+</body>
+</html>

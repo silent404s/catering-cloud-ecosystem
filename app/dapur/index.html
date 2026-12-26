@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Kitchen Manifest Harian — Elisabeth's Kitchen</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/app/shared/style.css">
+</head>
+<body>
+  <div class="app-shell">
+    <aside id="app-sidebar" class="app-sidebar"></aside>
+    <div class="app-main">
+      <header id="app-topbar" class="app-topbar"></header>
+      <main class="app-content">
+        <div class="notice notice-ok">
+          <strong>Kitchen Manifest Terkunci Pukul 21.00 WIB (H-1):</strong> Seluruh agregat preferensi pelanggan (mandiri & assisted entry Admin CS) otomatis terhitung di bawah ini untuk tim masak subuh.
+        </div>
+
+        <section class="kpi-grid" id="manifest-kpis"></section>
+
+        <div class="grid-2">
+          <section class="panel">
+            <div class="panel-head">
+              <h2>Rincian Substitusi & Packing Dapur</h2>
+              <a href="/app/dapur/cetak-label" class="btn btn-primary btn-sm">Cetak Label 80mm</a>
+            </div>
+            <div id="manifest-breakdown" class="table-wrap"></div>
+          </section>
+
+          <section class="panel">
+            <div class="panel-head">
+              <h2>Feedback Perbaikan QC (Dari Review SKIP)</h2>
+              <span class="badge badge-danger">Wajib Cek Koki</span>
+            </div>
+            <div id="qc-feedback" class="table-wrap"></div>
+          </section>
+        </div>
+      </main>
+    </div>
+  </div>
+
+  <script src="/app/shared/storage.js"></script>
+  <script src="/app/shared/auth.js"></script>
+  <script src="/app/shared/shell.js"></script>
+  <script>
+    const session = EKShell.mount('dapur', 'Kitchen Manifest Harian');
+    if (session) {
+      const m = EKStore.getKitchenManifest();
+      document.getElementById('manifest-kpis').innerHTML = `
+        <div class="kpi-card"><div class="kpi-label">Total Paket Fisik Hari Ini</div><div class="kpi-val">${m.totalPackages} Paket</div><div class="kpi-sub">Dari ${m.totalCustomers} rumah/apartemen aktif</div></div>
+        <div class="kpi-card"><div class="kpi-label">Wadah Rantang vs Thinwall</div><div class="kpi-val">${m.rantangCount} / ${m.disposableCount}</div><div class="kpi-sub">Rantang Stainless 304 / Sekali Pakai</div></div>
+        <div class="kpi-card"><div class="kpi-label">Non-Pedas Balita</div><div class="kpi-val">${m.nonPedasBalita} Porsi</div><div class="kpi-sub">Kaldu bening tanpa cabai</div></div>
+        <div class="kpi-card"><div class="kpi-label">Cup Sambal Terpisah (25ml)</div><div class="kpi-val">${m.sambalSeparated} Cup</div><div class="kpi-sub">Dikemas di luar rantang</div></div>
+      `;
+
+      document.getElementById('manifest-breakdown').innerHTML = `
+        <table class="data-table">
+          <thead><tr><th>Kategori Produksi</th><th>Jumlah Porsi</th><th>Aturan Substitusi Dapur</th></tr></thead>
+          <tbody>
+            <tr><td><strong>Reguler Normal</strong></td><td>${m.reguler} porsi</td><td>Resep standar tanpa MSG</td></tr>
+            <tr><td><strong>Non-Pedas Balita</strong></td><td>${m.nonPedasBalita} porsi</td><td>Kaldu bening 0% cabai</td></tr>
+            <tr><td><strong>Pantang Daging Sapi</strong></td><td>${m.noBeef} porsi</td><td>Ganti Ayam Goreng / Telur Balado</td></tr>
+            <tr><td><strong>Pantang Seafood / Ikan</strong></td><td>${m.noSeafood} porsi</td><td>Ganti Ayam / Tahu Tempe Bacem</td></tr>
+            <tr><td><strong>Medis (GERD / Rendah Garam / Gula)</strong></td><td>${m.gerdMedical} porsi</td><td>Rendah asam & takaran garam/gula terukur</td></tr>
+          </tbody>
+        </table>
+      `;
+
+      const skipped = EKStore.get(EKStore.KEYS.REVIEWS, []).filter(r => r.status === 'SKIP');
+      document.getElementById('qc-feedback').innerHTML = `
+        <table class="data-table">
+          <thead><tr><th>Tanggal</th><th>Menu</th><th>Kode Masalah</th><th>Catatan Pelanggan</th></tr></thead>
+          <tbody>
+            ${skipped.map(r => `
+              <tr>
+                <td>${r.date}</td>
+                <td>${r.menu}</td>
+                <td><span class="badge badge-danger">${(r.tags || []).join(', ')}</span></td>
+                <td>${r.comment}</td>
+              </tr>
+            `).join('') || '<tr><td colspan="4">Tidak ada keluhan perbaikan terbuka.</td></tr>'}
+          </tbody>
+        </table>
+      `;
+    }
+  </script>
+</body>
+</html>

@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Audit Rantang & Refund Deposit — Elisabeth's Kitchen</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/app/shared/style.css">
+</head>
+<body>
+  <div class="app-shell">
+    <aside id="app-sidebar" class="app-sidebar"></aside>
+    <div class="app-main">
+      <header id="app-topbar" class="app-topbar"></header>
+      <main class="app-content">
+        <section class="panel">
+          <div class="panel-head">
+            <h2>Audit Rantang Beredar, Pickup Terakhir & Refund Deposit Rp 150.000</h2>
+            <a href="/app/dapur/cetak-label" class="btn btn-secondary btn-sm">Cetak Label 80mm</a>
+          </div>
+          <div id="audit-rantang-table" class="table-wrap"></div>
+          <div id="refund-msg" style="margin-top:12px;"></div>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <script src="/app/shared/storage.js"></script>
+  <script src="/app/shared/auth.js"></script>
+  <script src="/app/shared/shell.js"></script>
+  <script>
+    const session = EKShell.mount('owner', 'Audit Rantang & Refund Deposit');
+    if (session) {
+      const render = () => {
+        const list = EKStore.get(EKStore.KEYS.RANTANG, []);
+        document.getElementById('audit-rantang-table').innerHTML = `
+          <table class="data-table">
+            <thead><tr><th>Pelanggan</th><th>Wadah Beredar</th><th>Deposit</th><th>Status Siklus</th><th>Aksi Owner</th></tr></thead>
+            <tbody>
+              ${list.map(r => `
+                <tr>
+                  <td><strong>${r.customerName}</strong><br><span style="font-size:0.84rem;color:var(--ink-soft);">${r.customerId}</span></td>
+                  <td><strong>${r.outstanding}</strong></td>
+                  <td>${EKStore.formatRupiah(r.deposit)}</td>
+                  <td><span class="badge ${r.status === 'DEPOSIT_REFUNDED' ? 'badge-ok' : r.status === 'READY_FOR_DEPOSIT_REFUND' ? 'badge-info' : r.status === 'OVERDUE_SWITCH_THINWALL' ? 'badge-danger' : 'badge-warn'}">${r.status}</span></td>
+                  <td style="display:flex;gap:8px;flex-wrap:wrap;">
+                    ${r.status !== 'DEPOSIT_REFUNDED' ? `<button type="button" class="btn btn-ok btn-sm" onclick="approveRefund('${r.id}')">ACC Refund Deposit</button>` : 'Selesai'}
+                  </td>
+                </tr>
+              `).join('')}
+            </tbody>
+          </table>
+        `;
+      };
+
+      window.approveRefund = (id) => {
+        const list = EKStore.get(EKStore.KEYS.RANTANG, []);
+        const item = list.find(r => r.id === id);
+        if (!item) return;
+        item.status = 'DEPOSIT_REFUNDED';
+        item.outstanding = 0;
+        EKStore.set(EKStore.KEYS.RANTANG, list);
+        EKStore.appendAudit(session.name, 'owner', 'APPROVE_DEPOSIT_REFUND', item.customerId, 'Refund deposit ' + EKStore.formatRupiah(item.deposit));
+        document.getElementById('refund-msg').innerHTML = `<div class="notice notice-ok">Refund deposit ${EKStore.formatRupiah(item.deposit)} untuk ${item.customerName} telah disetujui dan tercatat di Audit Log.</div>`;
+        render();
+      };
+
+      render();
+    }
+  </script>
+</body>
+</html>

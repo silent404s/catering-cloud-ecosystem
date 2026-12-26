@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Terima & Audit Rantang Kembali — Elisabeth's Kitchen</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/app/shared/style.css">
+</head>
+<body>
+  <div class="app-shell">
+    <aside id="app-sidebar" class="app-sidebar"></aside>
+    <div class="app-main">
+      <header id="app-topbar" class="app-topbar"></header>
+      <main class="app-content">
+        <section class="panel">
+          <div class="panel-head">
+            <h2>Penerimaan Rantang Kembali & Mutasi Rantang Ledger</h2>
+            <span class="badge badge-info">Tim Pencucian Dapur</span>
+          </div>
+          <div id="rantang-table" class="table-wrap"></div>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <script src="/app/shared/storage.js"></script>
+  <script src="/app/shared/auth.js"></script>
+  <script src="/app/shared/shell.js"></script>
+  <script>
+    const session = EKShell.mount('dapur', 'Terima & Audit Rantang Kembali');
+    if (session) {
+      const render = () => {
+        const list = EKStore.get(EKStore.KEYS.RANTANG, []);
+        document.getElementById('rantang-table').innerHTML = `
+          <table class="data-table">
+            <thead><tr><th>Pelanggan</th><th>Rantang Beredar</th><th>Terakhir Kembali</th><th>Status Ledger</th><th>Aksi Dapur</th></tr></thead>
+            <tbody>
+              ${list.map(r => `
+                <tr>
+                  <td><strong>${r.customerName}</strong><br><span style="font-size:0.84rem;color:var(--ink-soft);">${r.customerId}</span></td>
+                  <td><strong>${r.outstanding} Rantang</strong></td>
+                  <td>${r.lastReturn}</td>
+                  <td><span class="badge ${r.status === 'NORMAL' ? 'badge-ok' : r.status === 'PICKUP_FINAL_SCHEDULED' ? 'badge-info' : 'badge-danger'}">${r.status}</span></td>
+                  <td>
+                    <button type="button" class="btn btn-ok btn-sm" onclick="receiveRantang('${r.id}')">Konfirmasi 1 Rantang Diterima</button>
+                  </td>
+                </tr>
+              `).join('')}
+            </tbody>
+          </table>
+        `;
+      };
+
+      window.receiveRantang = (id) => {
+        const list = EKStore.get(EKStore.KEYS.RANTANG, []);
+        const item = list.find(r => r.id === id);
+        if (!item || item.outstanding <= 0) return;
+        item.outstanding -= 1;
+        item.lastReturn = new Date().toLocaleDateString('id-ID', { day: '2-digit', month: 'short', year: 'numeric' });
+        if (item.outstanding === 0 && item.status === 'PICKUP_FINAL_SCHEDULED') {
+          item.status = 'READY_FOR_DEPOSIT_REFUND';
+        } else if (item.outstanding < 3 && item.status === 'OVERDUE_SWITCH_THINWALL') {
+          item.status = 'NORMAL';
+        }
+        EKStore.set(EKStore.KEYS.RANTANG, list);
+        EKStore.appendAudit(session.name, session.role, 'RECEIVE_RANTANG', item.customerId, 'Dapur menerima 1 rantang kembali, sisa beredar: ' + item.outstanding);
+        render();
+      };
+
+      render();
+    }
+  </script>
+</body>
+</html>

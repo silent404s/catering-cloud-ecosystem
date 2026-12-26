@@ -1,0 +1,21 @@
+{
+  "name": "elisabeths-kitchen-ecosystem",
+  "version": "1.3.1",
+  "description": "Elisabeth's Kitchen — Enterprise Catering Cloud, Public Website & 5-Role Operations Ecosystem (Jakarta & Tangerang).",
+  "private": true,
+  "scripts": {
+    "dev": "node dev.cjs",
+    "backup": "node scripts/backup.cjs"
+  },
+  "keywords": [
+    "catering",
+    "elisabeths-kitchen",
+    "pwa",
+    "capacitor",
+    "logistics",
+    "jakarta",
+    "tangerang"
+  ],
+  "author": "Elisabeth's Kitchen",
+  "license": "PROPRIETARY"
+}

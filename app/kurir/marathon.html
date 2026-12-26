@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Mode Marathon Rute Cerdas — Elisabeth's Kitchen</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/app/shared/style.css">
+</head>
+<body>
+  <div class="app-shell">
+    <aside id="app-sidebar" class="app-sidebar"></aside>
+    <div class="app-main">
+      <header id="app-topbar" class="app-topbar"></header>
+      <main class="app-content">
+        <section class="panel">
+          <div class="panel-head">
+            <h2>Batch 1 — Navigasi Berantai Google Maps (Maks 10 Titik)</h2>
+            <a id="btn-start-marathon" href="#" target="_blank" rel="noopener noreferrer" class="btn btn-primary">Mulai Marathon di Google Maps (Gratis)</a>
+          </div>
+          <p style="color:var(--ink-soft);">Urutan geografis murni: rumah tetangga & apartemen di jalan yang sama digabung berurutan agar tidak bolak-balik.</p>
+          <div id="marathon-list" class="table-wrap"></div>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <script src="/app/shared/storage.js"></script>
+  <script src="/app/shared/auth.js"></script>
+  <script src="/app/shared/wa-helper.js"></script>
+  <script src="/app/shared/shell.js"></script>
+  <script>
+    const session = EKShell.mount('kurir', 'Mode Marathon Rute Cerdas');
+    if (session) {
+      const stops = EKStore.get(EKStore.KEYS.CUSTOMERS, [])
+        .filter(c => c.courierId === session.courierId)
+        .sort((a, b) => (a.stopNo || 99) - (b.stopNo || 99));
+
+      document.getElementById('btn-start-marathon').href = EKWa.buildGoogleMapsMarathon(stops);
+
+      document.getElementById('marathon-list').innerHTML = `
+        <table class="data-table">
+          <thead><tr><th>Stop</th><th>Pelanggan & Lokasi</th><th>Paket & Wadah</th><th>Aksi Cepat</th></tr></thead>
+          <tbody>
+            ${stops.map((s, idx) => `
+              <tr>
+                <td><strong>#${s.stopNo || idx + 1}</strong></td>
+                <td>
+                  <strong>${s.name}</strong>
+                  <span class="badge ${s.locationType === 'apartment' ? 'badge-info' : 'badge-ok'}">${s.locationType === 'apartment' ? 'APARTEMEN' : 'RUMAH'}</span>
+                  <div style="font-size:0.86rem;color:var(--ink-soft);margin-top:4px;">${s.addressDetail}</div>
+                </td>
+                <td>
+                  <span class="badge ${s.packageCount > 1 ? 'badge-danger' : 'badge-accent'}">${s.packageCount} PAKET</span>
+                  <div style="font-size:0.84rem;margin-top:4px;">${s.containerType === 'rantang' ? 'Rantang (2 Foto Wajib)' : 'Sekali Pakai (1 Foto)'}</div>
+                </td>
+                <td style="display:flex;gap:8px;flex-wrap:wrap;">
+                  <a href="https://www.google.com/maps/dir/?api=1&destination=${s.coordinates.lat},${s.coordinates.lng}" target="_blank" rel="noopener noreferrer" class="btn btn-secondary btn-sm">Maps Titik Ini</a>
+                  <a href="/app/kurir/pod?cid=${s.id}" class="btn btn-primary btn-sm">Buka POD</a>
+                </td>
+              </tr>
+            `).join('')}
+          </tbody>
+        </table>
+      `;
+    }
+  </script>
+</body>
+</html>

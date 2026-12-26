@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Masuk Aplikasi — Elisabeth's Kitchen</title>
+  <link rel="manifest" href="/app/shared/manifest.json">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/app/shared/style.css">
+</head>
+<body>
+  <main class="login-page">
+    <section class="login-card">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;">
+        <h1 style="font-family:var(--font-display);margin:0;font-size:2rem;">Elisabeth's Kitchen</h1>
+        <a href="/" class="btn btn-secondary btn-sm">Kembali ke Website Publik</a>
+      </div>
+      <p style="margin-top:10px;color:var(--ink-soft);">Masuk ke aplikasi operasional sesuai peran Anda. Di fase produksi, pelanggan masuk menggunakan OTP WhatsApp dan tim internal menggunakan akun RBAC terverifikasi.</p>
+
+      <div class="role-grid" aria-label="Pilih Peran Login">
+        <button type="button" class="role-btn" data-role="pelanggan">
+          <strong>Mode Pelanggan</strong>
+          <span>Kuota makan, kalender & cuti auto-approve, preferensi, invoice QRIS/VA, review, referral.</span>
+        </button>
+        <button type="button" class="role-btn" data-role="dapur">
+          <strong>Mode Dapur & Packing</strong>
+          <span>Kitchen Manifest subuh, cetak stiker barcode 80mm, serah terima 42 kurir, audit rantang masuk.</span>
+        </button>
+        <button type="button" class="role-btn" data-role="kurir">
+          <strong>Mode Kurir</strong>
+          <span>Rute Marathon Google Maps batch 10, kamera POD watermark + geofencing + offline queue.</span>
+        </button>
+        <button type="button" class="role-btn" data-role="admin">
+          <strong>Mode Admin CS</strong>
+          <span>Live chat 3 tab (4 Admin Claim & WABA Masked), onboarding, menu & libur, moderasi review.</span>
+        </button>
+        <button type="button" class="role-btn" data-role="owner">
+          <strong>Mode Owner</strong>
+          <span>Omset, master database (+export), keuangan, staff/kurir, refund deposit, Audit Log, pengaturan.</span>
+        </button>
+      </div>
+
+      <div style="margin-top:24px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;font-size:0.88rem;color:var(--ink-soft);">
+        <span>Versi Prototipe: v0.3.0 · Jakarta & Tangerang</span>
+        <button type="button" id="btn-reset-demo" class="btn btn-secondary btn-sm">Reset Data Demo</button>
+      </div>
+    </section>
+  </main>
+
+  <script src="/app/shared/storage.js"></script>
+  <script src="/app/shared/auth.js"></script>
+  <script>
+    if ('serviceWorker' in navigator) {
+      navigator.serviceWorker.register('/app/shared/sw.js').catch(() => {});
+    }
+    document.querySelectorAll('.role-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const role = btn.dataset.role;
+        EKAuth.loginAsRole(role);
+        window.location.href = EKAuth.ROLE_HOME[role];
+      });
+    });
+    document.getElementById('btn-reset-demo').addEventListener('click', () => {
+      if (confirm('Reset seluruh data simulasi ke kondisi awal?')) EKStore.resetDemoData();
+    });
+  </script>
+</body>
+</html>

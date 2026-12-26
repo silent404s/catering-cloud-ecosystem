@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Kelola & Onboarding Customer — Elisabeth's Kitchen</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/app/shared/style.css">
+</head>
+<body>
+  <div class="app-shell">
+    <aside id="app-sidebar" class="app-sidebar"></aside>
+    <div class="app-main">
+      <header id="app-topbar" class="app-topbar"></header>
+      <main class="app-content">
+        <section class="panel">
+          <div class="panel-head">
+            <h2>Onboarding Pelanggan Baru (Dari Inquiry WA)</h2>
+            <span class="badge badge-info">Auto-Generate Login OTP WA</span>
+          </div>
+          <form id="onboard-form" class="form-grid">
+            <div class="field"><label for="ob-name">Nama Pelanggan</label><input id="ob-name" required placeholder="Ibu Melissa"></div>
+            <div class="field"><label for="ob-phone">No. HP (Otomatis Disamarkan Setelah Simpan)</label><input id="ob-phone" required placeholder="081900001122"></div>
+            <div class="field"><label for="ob-city">Wilayah</label><select id="ob-city"></select></div>
+            <div class="field"><label for="ob-district">Kecamatan / Kawasan</label><select id="ob-district"></select></div>
+            <div class="field">
+              <label for="ob-pkg">Paket</label>
+              <select id="ob-pkg">
+                <option value="Paket Trial 5 Hari">Paket Trial 5 Hari (Sekali Pakai)</option>
+                <option value="Paket Personal (1 Orang)">Paket Personal (1 Orang)</option>
+                <option value="Paket 2 Orang (2 Menu)">Paket 2 Orang (2 Menu)</option>
+                <option value="Paket 3 Orang (3 Menu)">Paket 3 Orang (3 Menu)</option>
+                <option value="Paket 4 Orang (4 Menu Favorit)">Paket 4 Orang (4 Menu Favorit)</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="ob-spice">Assisted Entry Preferensi (Untuk Pelanggan Senior)</label>
+              <select id="ob-spice">
+                <option value="normal">Normal (Sambal Pisah)</option>
+                <option value="non-pedas-balita">Non-Pedas Balita / Lansia</option>
+              </select>
+            </div>
+            <div class="field is-full"><label for="ob-addr">Alamat Detail (Rumah / Tower & Unit Apartemen)</label><input id="ob-addr" required placeholder="Alam Sutera Cluster Sutera Sitara No. 10"></div>
+            <div class="field is-full"><button type="submit" class="btn btn-primary">Daftarkan Pelanggan & Kirim Akses OTP</button></div>
+          </form>
+          <div id="ob-msg" style="margin-top:12px;"></div>
+        </section>
+
+        <section class="panel">
+          <div class="panel-head">
+            <h2>Daftar Pelanggan & Segmentasi Preferensi</h2>
+            <select id="seg-filter" style="min-height:40px;padding:6px 12px;border:1px solid var(--border);background:var(--bg);">
+              <option value="ALL">Semua Pelanggan</option>
+              <option value="non-pedas">Filter: Non-Pedas Balita</option>
+              <option value="no-beef">Filter: Pantang Sapi</option>
+              <option value="no-seafood">Filter: Pantang Seafood</option>
+              <option value="overdue">Filter: Tunggakan Rantang ≥ 2</option>
+            </select>
+          </div>
+          <div id="cust-table" class="table-wrap"></div>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <script src="/app/shared/storage.js"></script>
+  <script src="/app/shared/auth.js"></script>
+  <script src="/app/shared/shell.js"></script>
+  <script>
+    const session = EKShell.mount('admin', 'Kelola & Onboarding Customer');
+    if (session) {
+      const cityEl = document.getElementById('ob-city');
+      const distEl = document.getElementById('ob-district');
+      Object.keys(EKStore.SERVICE_AREAS).forEach(c => { const o = document.createElement('option'); o.value = c; o.textContent = c; cityEl.appendChild(o); });
+      const loadDist = () => {
+        distEl.innerHTML = '';
+        (EKStore.SERVICE_AREAS[cityEl.value] || []).forEach(d => { const o = document.createElement('option'); o.value = d; o.textContent = d; distEl.appendChild(o); });
+      };
+      cityEl.addEventListener('change', loadDist);
+      loadDist();
+
+      const render = () => {
+        const f = document.getElementById('seg-filter').value;
+        let list = EKStore.get(EKStore.KEYS.CUSTOMERS, []);
+        if (f === 'non-pedas') list = list.filter(c => c.preferences?.spiceLevel === 'non-pedas-balita');
+        if (f === 'no-beef') list = list.filter(c => (c.preferences?.meatRestrictions || []).includes('no-beef'));
+        if (f === 'no-seafood') list = list.filter(c => (c.preferences?.meatRestrictions || []).includes('no-seafood'));
+        if (f === 'overdue') list = list.filter(c => (c.rantangOutstanding || 0) >= 2);
+
+        document.getElementById('cust-table').innerHTML = `
+          <table class="data-table">
+            <thead><tr><th>Pelanggan (No. Masked)</th><th>Area & Paket</th><th>Preferensi (Assisted Entry)</th><th>Kuota / Rantang</th><th>Aksi</th></tr></thead>
+            <tbody>
+              ${list.map(c => `
+                <tr>
+                  <td><strong>${c.name}</strong><br><span style="font-size:0.84rem;color:var(--ink-soft);">${c.id} · ${EKStore.maskPhone(c.phone)}</span></td>
+                  <td>${c.city} — ${c.district}<br><span style="font-size:0.84rem;">${c.packageType} (${c.packageCount} paket)</span></td>
+                  <td>
+                    <span class="badge badge-info">${c.preferences?.spiceLevel || 'normal'}</span>
+                    ${(c.preferences?.meatRestrictions || []).map(x => `<span class="badge badge-warn">${x}</span>`).join(' ')}
+                  </td>
+                  <td>${c.quotaRemaining}/${c.quotaTotal} hr · Rantang: <strong>${c.rantangOutstanding}</strong></td>
+                  <td style="display:flex;gap:6px;flex-wrap:wrap;">
+                    <a class="btn btn-secondary btn-sm" target="_blank" rel="noopener noreferrer" href="https://www.google.com/maps?q=${c.coordinates?.lat || -6.2},${c.coordinates?.lng || 106.8}">Pin Map</a>
+                    <button type="button" class="btn btn-secondary btn-sm" onclick="toggleNonPedas('${c.id}')">Toggle Non-Pedas</button>
+                  </td>
+                </tr>
+              `).join('')}
+            </tbody>
+          </table>
+        `;
+      };
+
+      window.toggleNonPedas = (id) => {
+        const list = EKStore.get(EKStore.KEYS.CUSTOMERS, []);
+        const c = list.find(x => x.id === id);
+        if (!c) return;
+        c.preferences = c.preferences || {};
+        c.preferences.spiceLevel = c.preferences.spiceLevel === 'non-pedas-balita' ? 'normal' : 'non-pedas-balita';
+        EKStore.set(EKStore.KEYS.CUSTOMERS, list);
+        EKStore.appendAudit(session.name, session.role, 'ASSISTED_PREF_UPDATE', id, 'Admin ubah spiceLevel → ' + c.preferences.spiceLevel);
+        render();
+      };
+
+      document.getElementById('onboard-form').addEventListener('submit', (e) => {
+        e.preventDefault();
+        const pkg = document.getElementById('ob-pkg').value;
+        const isTrial = pkg.includes('Trial');
+        const list = EKStore.get(EKStore.KEYS.CUSTOMERS, []);
+        const newId = 'CUST-' + String(Date.now()).slice(-4);
+        list.unshift({
+          id: newId,
+          name: document.getElementById('ob-name').value.trim(),
+          phone: document.getElementById('ob-phone').value.trim(),
+          since: 'Desember 2026',
+          city: cityEl.value,
+          district: distEl.value,
+          locationType: 'house',
+          addressDetail: document.getElementById('ob-addr').value.trim(),
+          coordinates: { lat: -6.24, lng: 106.78 },
+          packageType: pkg,
+          packageCount: 1,
+          containerType: isTrial ? 'disposable' : 'rantang',
+          rantangOutstanding: 0,
+          courierId: 'KUR-04',
+          stopNo: list.length + 1,
+          preferences: { spiceLevel: document.getElementById('ob-spice').value, sambalSeparated: true, meatRestrictions: [], healthDiet: [], allergies: [], customNotes: '' },
+          quotaRemaining: isTrial ? 5 : 20,
+          quotaTotal: isTrial ? 5 : 20,
+          quotaExpiresAt: '2027-02-10',
+          referralCode: 'EK-' + String(Date.now()).slice(-4),
+          ltv: isTrial ? 475000 : 1650000,
+          depositPaid: isTrial ? 0 : 150000,
+          status: isTrial ? 'trial' : 'active'
+        });
+        EKStore.set(EKStore.KEYS.CUSTOMERS, list);
+        EKStore.appendAudit(session.name, session.role, 'ONBOARD_CUSTOMER', newId, 'Pendaftaran pelanggan baru: ' + pkg);
+        e.target.reset();
+        document.getElementById('ob-msg').innerHTML = `<div class="notice notice-ok">Pelanggan ${newId} terdaftar! Link aktivasi OTP WhatsApp telah dikirim otomatis (nomor HP tersamar di panel Admin).</div>`;
+        render();
+      });
+
+      document.getElementById('seg-filter').addEventListener('change', render);
+      render();
+    }
+  </script>
+</body>
+</html>

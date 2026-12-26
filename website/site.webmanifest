@@ -1,0 +1,10 @@
+{
+  "name": "Elisabeth's Kitchen",
+  "short_name": "Elisabeth's",
+  "description": "Katering masakan rumahan premium tanpa MSG dengan rantang stainless 304 untuk keluarga Jakarta dan Tangerang.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#F4EFE6",
+  "theme_color": "#5C1B28",
+  "lang": "id"
+}

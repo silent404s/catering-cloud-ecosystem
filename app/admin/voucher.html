@@ -1,0 +1,237 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Potongan Pelanggan & Voucher — Elisabeth's Kitchen</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/app/shared/style.css">
+</head>
+<body>
+  <div class="app-shell">
+    <aside id="app-sidebar" class="app-sidebar"></aside>
+    <div class="app-main">
+      <header id="app-topbar" class="app-topbar"></header>
+      <main class="app-content">
+        <section class="panel">
+          <div class="panel-head">
+            <h2>Input Potongan Khusus Pelanggan</h2>
+            <span class="badge badge-info">Limit Admin: Maks Rp 150.000 · Tercatat di Audit Log Owner</span>
+          </div>
+          <p>Gunakan form ini jika pelanggan meminta potongan harga perpanjangan, diskon loyalitas, atau kompensasi. Jika pelanggan memiliki tagihan belum lunas (UNPAID), nominal otomatis memotong tagihan tersebut; jika tidak, tersimpan sebagai kredit tagihan berikutnya.</p>
+          <form id="disc-form" class="form-grid">
+            <div class="field">
+              <label for="d-cust">Pilih Pelanggan</label>
+              <select id="d-cust" required></select>
+            </div>
+            <div class="field">
+              <label for="d-amt">Nominal Potongan (Rp)</label>
+              <input id="d-amt" type="number" min="5000" max="150000" step="5000" value="50000" required>
+            </div>
+            <div class="field is-full">
+              <label for="d-reason">Alasan Potongan (Wajib — Masuk Audit Log Owner)</label>
+              <input id="d-reason" required placeholder="Contoh: Permintaan diskon perpanjangan 2 paket / kompensasi keterlambatan">
+            </div>
+            <div class="field is-full">
+              <button type="submit" class="btn btn-primary">Terapkan Potongan ke Pelanggan</button>
+            </div>
+          </form>
+          <div id="disc-msg" style="margin-top:12px;"></div>
+        </section>
+
+        <section class="panel">
+          <div class="panel-head"><h2>Riwayat Potongan Khusus Pelanggan</h2></div>
+          <div id="disc-table" class="table-wrap"></div>
+        </section>
+
+        <section class="panel">
+          <div class="panel-head">
+            <h2>Buat Kode Voucher Promo Umum</h2>
+          </div>
+          <form id="v-form" class="form-grid">
+            <div class="field"><label for="v-code">Kode Voucher</label><input id="v-code" required placeholder="KOMPENSASI50"></div>
+            <div class="field"><label for="v-title">Keterangan</label><input id="v-title" required placeholder="Voucher promo akhir bulan"></div>
+            <div class="field"><label for="v-disc">Nominal Diskon (Rp)</label><input id="v-disc" type="number" max="150000" min="10000" value="50000" required></div>
+            <div class="field"><label for="v-max">Kuota Klaim</label><input id="v-max" type="number" min="1" value="20" required></div>
+            <div class="field is-full"><button type="submit" class="btn btn-secondary">Terbitkan Kode Voucher</button></div>
+          </form>
+        </section>
+
+        <section class="panel">
+          <div class="panel-head">
+            <h2>Daftar Kode Voucher Aktif & Referral</h2>
+            <span class="badge badge-info" id="voucher-rbac-note">Edit & Hapus Khusus Owner</span>
+          </div>
+          <div id="v-table" class="table-wrap"></div>
+          <div id="v-msg" style="margin-top:12px;"></div>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <script src="/app/shared/storage.js"></script>
+  <script src="/app/shared/auth.js"></script>
+  <script src="/app/shared/shell.js"></script>
+  <script>
+    const session = EKShell.mount('admin', 'Potongan Pelanggan & Voucher');
+    if (session) {
+      const custSel = document.getElementById('d-cust');
+      const customers = EKStore.get(EKStore.KEYS.CUSTOMERS, []);
+      customers.forEach(c => {
+        const o = document.createElement('option');
+        o.value = c.id;
+        o.textContent = `${c.name} (${c.id} · ${EKStore.maskPhone(c.phone)})`;
+        custSel.appendChild(o);
+      });
+
+      const render = () => {
+        const discs = EKStore.get(EKStore.KEYS.DISCOUNTS, []);
+        document.getElementById('disc-table').innerHTML = `
+          <table class="data-table">
+            <thead><tr><th>Waktu</th><th>Pelanggan</th><th>Nominal</th><th>Alasan</th><th>Target Tagihan</th><th>Diinput Oleh</th></tr></thead>
+            <tbody>
+              ${discs.map(d => `
+                <tr>
+                  <td style="white-space:nowrap;">${d.timestamp}</td>
+                  <td><strong>${d.customerName}</strong><br><span style="font-size:0.8rem;color:var(--ink-soft);">${d.customerId}</span></td>
+                  <td><strong>${EKStore.formatRupiah(d.amount)}</strong></td>
+                  <td>${d.reason}</td>
+                  <td><span class="badge badge-ok">${d.appliedTo}</span></td>
+                  <td>${d.givenBy}</td>
+                </tr>
+              `).join('') || '<tr><td colspan="6">Belum ada potongan pelanggan.</td></tr>'}
+            </tbody>
+          </table>
+        `;
+
+        const isOwner = session.role === 'owner';
+        const rbacNote = document.getElementById('voucher-rbac-note');
+        if (rbacNote) {
+          rbacNote.textContent = isOwner ? 'Mode Owner: Akses Penuh Edit & Hapus' : 'Terkunci: Edit & Hapus Khusus Owner';
+          rbacNote.className = isOwner ? 'badge badge-ok' : 'badge badge-warn';
+        }
+
+        const list = EKStore.get(EKStore.KEYS.VOUCHERS, []);
+        document.getElementById('v-table').innerHTML = `
+          <table class="data-table">
+            <thead><tr><th>Kode</th><th>Keterangan</th><th>Diskon</th><th>Terpakai</th><th>Status</th><th>Aksi</th></tr></thead>
+            <tbody>
+              ${list.map((v, idx) => `
+                <tr>
+                  <td><strong>${v.code}</strong></td>
+                  <td>${v.title}</td>
+                  <td>${EKStore.formatRupiah(v.discount)}</td>
+                  <td>${v.used} / ${v.maxUsage}</td>
+                  <td><span class="badge ${v.active ? 'badge-ok' : 'badge-warn'}">${v.active ? 'AKTIF' : 'NONAKTIF'}</span></td>
+                  <td>
+                    ${isOwner ? `
+                      <div style="display:flex;gap:6px;flex-wrap:wrap;">
+                        <button type="button" class="btn btn-secondary btn-sm" onclick="editVoucher(${idx})">Edit</button>
+                        <button type="button" class="btn btn-secondary btn-sm" onclick="toggleVoucher(${idx})">${v.active ? 'Nonaktifkan' : 'Aktifkan'}</button>
+                        <button type="button" class="btn btn-danger btn-sm" onclick="deleteVoucher(${idx})">Hapus</button>
+                      </div>
+                    ` : '<span class="badge badge-warn">Khusus Owner</span>'}
+                  </td>
+                </tr>
+              `).join('') || '<tr><td colspan="6">Belum ada voucher.</td></tr>'}
+            </tbody>
+          </table>
+        `;
+      };
+
+      window.editVoucher = (idx) => {
+        if (session.role !== 'owner') return;
+        const list = EKStore.get(EKStore.KEYS.VOUCHERS, []);
+        const v = list[idx];
+        if (!v) return;
+        const newTitle = prompt('Edit keterangan voucher ' + v.code + ':', v.title);
+        if (newTitle === null) return;
+        const newDisc = prompt('Edit nominal diskon (Rp):', String(v.discount));
+        if (newDisc === null || isNaN(Number(newDisc))) return;
+        const newMax = prompt('Edit kuota klaim maksimal:', String(v.maxUsage));
+        if (newMax === null || isNaN(Number(newMax))) return;
+        v.title = newTitle.trim() || v.title;
+        v.discount = Number(newDisc);
+        v.maxUsage = Number(newMax);
+        EKStore.set(EKStore.KEYS.VOUCHERS, list);
+        EKStore.appendAudit(session.name, 'owner', 'EDIT_VOUCHER', v.code, `Update diskon=${EKStore.formatRupiah(v.discount)}, kuota=${v.maxUsage}`);
+        document.getElementById('v-msg').innerHTML = `<div class="notice notice-ok">Voucher <strong>${v.code}</strong> berhasil diperbarui.</div>`;
+        render();
+      };
+
+      window.toggleVoucher = (idx) => {
+        if (session.role !== 'owner') return;
+        const list = EKStore.get(EKStore.KEYS.VOUCHERS, []);
+        const v = list[idx];
+        if (!v) return;
+        v.active = !v.active;
+        EKStore.set(EKStore.KEYS.VOUCHERS, list);
+        EKStore.appendAudit(session.name, 'owner', 'TOGGLE_VOUCHER', v.code, 'active=' + v.active);
+        render();
+      };
+
+      window.deleteVoucher = (idx) => {
+        if (session.role !== 'owner') return;
+        const list = EKStore.get(EKStore.KEYS.VOUCHERS, []);
+        const v = list[idx];
+        if (!v) return;
+        if (!confirm(`Hapus permanen kode voucher "${v.code}"?`)) return;
+        list.splice(idx, 1);
+        EKStore.set(EKStore.KEYS.VOUCHERS, list);
+        EKStore.appendAudit(session.name, 'owner', 'DELETE_VOUCHER', v.code, 'Menghapus kode voucher');
+        document.getElementById('v-msg').innerHTML = `<div class="notice notice-danger">Voucher <strong>${v.code}</strong> telah dihapus & dicatat ke Audit Log.</div>`;
+        render();
+      };
+
+      document.getElementById('disc-form').addEventListener('submit', (e) => {
+        e.preventDefault();
+        const cid = custSel.value;
+        const amt = Number(document.getElementById('d-amt').value);
+        const reason = document.getElementById('d-reason').value.trim();
+        const c = customers.find(x => x.id === cid);
+        if (!c) return;
+
+        if (session.role === 'admin' && amt > 150000) {
+          document.getElementById('disc-msg').innerHTML = '<div class="notice notice-danger">Nominal melebihi limit Admin (maks Rp 150.000). Mohon eskalasi ke Owner.</div>';
+          return;
+        }
+
+        const invoices = EKStore.get(EKStore.KEYS.INVOICES, []);
+        const unpaid = invoices.find(i => i.customerId === cid && i.status === 'UNPAID');
+        let targetText = 'Kredit Tagihan Berikutnya';
+        if (unpaid) {
+          unpaid.amount = Math.max(0, Number(unpaid.amount) - amt);
+          unpaid.item = unpaid.item + ` (Potongan -${EKStore.formatRupiah(amt)})`;
+          EKStore.set(EKStore.KEYS.INVOICES, invoices);
+          targetText = unpaid.id + ' (Otomatis Terpotong)';
+        }
+
+        const discs = EKStore.get(EKStore.KEYS.DISCOUNTS, []);
+        const id = 'DISC-' + String(Date.now()).slice(-4);
+        discs.unshift({ id, customerId: cid, customerName: c.name, amount: amt, reason, appliedTo: targetText, givenBy: session.name, status: 'APPLIED', timestamp: EKStore.nowWIB() });
+        EKStore.set(EKStore.KEYS.DISCOUNTS, discs);
+        EKStore.appendAudit(session.name, session.role, 'APPLY_CUSTOMER_DISCOUNT', cid, `Potongan ${EKStore.formatRupiah(amt)} utk ${c.name} (${reason}) → ${targetText}`);
+        document.getElementById('d-reason').value = '';
+        document.getElementById('disc-msg').innerHTML = `<div class="notice notice-ok">Potongan <strong>${EKStore.formatRupiah(amt)}</strong> untuk ${c.name} berhasil diterapkan (${targetText}) & tercatat di Audit Log Owner.</div>`;
+        render();
+      });
+
+      document.getElementById('v-form').addEventListener('submit', (e) => {
+        e.preventDefault();
+        const list = EKStore.get(EKStore.KEYS.VOUCHERS, []);
+        const code = document.getElementById('v-code').value.trim().toUpperCase();
+        const disc = Number(document.getElementById('v-disc').value);
+        list.unshift({ code, title: document.getElementById('v-title').value.trim(), discount: disc, maxUsage: Number(document.getElementById('v-max').value), used: 0, active: true });
+        EKStore.set(EKStore.KEYS.VOUCHERS, list);
+        EKStore.appendAudit(session.name, session.role, 'CREATE_VOUCHER', code, 'Nominal ' + EKStore.formatRupiah(disc));
+        e.target.reset();
+        render();
+      });
+
+      render();
+    }
+  </script>
+</body>
+</html>

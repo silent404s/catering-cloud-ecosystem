@@ -1,0 +1,21 @@
+# Environment & Secrets
+.env
+.env.local
+.env.staging
+.env.production
+
+# Build, Releases & Backups
+node_modules/
+dist/
+build/
+releases/
+backups/
+*.zip
+*.aab
+*.apk
+
+# Tooling & Cache
+.taste-skill/
+.DS_Store
+Thumbs.db
+*.log

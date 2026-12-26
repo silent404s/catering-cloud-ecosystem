@@ -1,0 +1,429 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Pengaturan Sistem — Elisabeth's Kitchen</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/app/shared/style.css">
+</head>
+<body>
+  <div class="app-shell">
+    <aside id="app-sidebar" class="app-sidebar"></aside>
+    <div class="app-main">
+      <header id="app-topbar" class="app-topbar"></header>
+      <main class="app-content">
+        <section class="panel">
+          <div class="panel-head">
+            <h2>Konfigurasi Pusat Ekosistem</h2>
+            <span class="badge badge-ok">Hari Libur Default: Sabtu & Minggu</span>
+          </div>
+          <form id="set-form" class="form-grid">
+            <div class="field"><label for="s-wa">Nomor WhatsApp Admin</label><input id="s-wa" required></div>
+            <div class="field"><label for="s-dep">Deposit Rantang (Rp)</label><input id="s-dep" type="number" required></div>
+            <div class="field"><label for="s-cuti">Jam Cutoff Cuti Reguler (WIB)</label><input id="s-cuti" type="number" min="12" max="23" required></div>
+            <div class="field"><label for="s-kit">Jam Kunci Kitchen Manifest (WIB)</label><input id="s-kit" type="number" min="12" max="23" required></div>
+            <div class="field"><label for="s-exp">Masa Berlaku Kuota 20 Hari (Hari Kalender)</label><input id="s-exp" type="number" min="20" max="90" required></div>
+            <div class="field"><label for="s-geo">Radius Geofencing POD Kurir (Meter)</label><input id="s-geo" type="number" min="20" max="300" required></div>
+            <div class="field"><label for="s-t3">Harga Trial 3 Hari (Rp)</label><input id="s-t3" type="number" required></div>
+            <div class="field"><label for="s-p1">Harga Paket Personal 1 Orang (Rp)</label><input id="s-p1" type="number" required></div>
+            <div class="field is-full" style="flex-direction:row;gap:10px;flex-wrap:wrap;">
+              <button type="submit" class="btn btn-primary">Simpan Konfigurasi Sistem</button>
+              <a href="/app/admin/kalender-menu" class="btn btn-secondary">Atur Kalender & Libur Nasional/Custom</a>
+            </div>
+          </form>
+          <div id="set-msg" style="margin-top:12px;"></div>
+        </section>
+
+        <section class="panel" id="marketing-ads-panel">
+          <div class="panel-head">
+            <h2>Marketing, Ads & Tracking Pixel (Meta / Google / TikTok)</h2>
+            <span class="badge badge-accent">Sinkron Otomatis ke Website Publik</span>
+          </div>
+          <p style="color:var(--ink-soft);margin-top:0;">Masukkan ID Pixel iklan Anda di sini. Website Publik akan otomatis menyuntikkan script Meta Pixel, GA4, GTM, TikTok Pixel, verifikasi domain Facebook, serta menembakkan event <code>PageView</code>, <code>ViewContent</code>, <code>Lead</code> (WhatsApp), dan <code>Purchase</code>.</p>
+
+          <form id="mkt-form" class="form-grid">
+            <div class="field is-full">
+              <label class="check-item"><input type="checkbox" id="m-enabled"> Aktifkan Tracking Pixel & Event Attribution di Website Publik</label>
+            </div>
+            <div class="field">
+              <label for="m-fb-pixel">Meta (Facebook / IG) Pixel ID</label>
+              <input id="m-fb-pixel" placeholder="Contoh: 123456789012345">
+            </div>
+            <div class="field">
+              <label for="m-fb-verify">Meta Domain Verification Code</label>
+              <input id="m-fb-verify" placeholder="Kode meta tag facebook-domain-verification">
+            </div>
+            <div class="field">
+              <label for="m-fb-capi">Meta Conversions API (CAPI) Token (Fase Produksi)</label>
+              <input id="m-fb-capi" type="password" placeholder="EAAG... (disimpan aman di backend produksi)">
+            </div>
+            <div class="field">
+              <label for="m-ga4">Google Analytics 4 (GA4) Measurement ID</label>
+              <input id="m-ga4" placeholder="Contoh: G-XXXXXXXXXX">
+            </div>
+            <div class="field">
+              <label for="m-gads">Google Ads Conversion ID / Label</label>
+              <input id="m-gads" placeholder="Contoh: AW-123456789/AbCdEfGh">
+            </div>
+            <div class="field">
+              <label for="m-gtm">Google Tag Manager (GTM) Container ID</label>
+              <input id="m-gtm" placeholder="Contoh: GTM-XXXXXXX">
+            </div>
+            <div class="field">
+              <label for="m-tt">TikTok Pixel ID (Opsional)</label>
+              <input id="m-tt" placeholder="Contoh: CXXXXXXXXXXXXXXX">
+            </div>
+            <div class="field">
+              <label class="check-item" style="margin-top:26px;"><input type="checkbox" id="m-utm-wa"> Sertakan Sumber Iklan (UTM) ke Pesan WA Inquiry</label>
+            </div>
+            <div class="field is-full">
+              <strong style="margin-bottom:6px;display:block;">Event Konversi yang Dilacak:</strong>
+              <div class="check-grid">
+                <label class="check-item"><input type="checkbox" id="ev-pv"> PageView (Kunjungan)</label>
+                <label class="check-item"><input type="checkbox" id="ev-vc"> ViewContent (Paket & Menu)</label>
+                <label class="check-item"><input type="checkbox" id="ev-calc"> CalculateSavings (Kalkulator)</label>
+                <label class="check-item"><input type="checkbox" id="ev-lead"> Lead (Form & Tombol WA)</label>
+                <label class="check-item"><input type="checkbox" id="ev-purch"> Purchase (Invoice Lunas)</label>
+              </div>
+            </div>
+            <div class="field is-full" style="flex-direction:row;gap:10px;flex-wrap:wrap;">
+              <button type="submit" class="btn btn-primary">Simpan Pengaturan Pixel & Ads</button>
+              <button type="button" id="btn-test-pixel" class="btn btn-secondary">Test Fire Event Lead</button>
+            </div>
+          </form>
+          <div id="mkt-msg" style="margin-top:12px;"></div>
+        </section>
+
+        <div class="grid-2">
+          <section class="panel">
+            <div class="panel-head">
+              <h2>UTM Campaign Link Builder (FB / IG / Google Ads)</h2>
+            </div>
+            <div class="form-grid">
+              <div class="field">
+                <label for="utm-src">Sumber Iklan (utm_source)</label>
+                <select id="utm-src">
+                  <option value="facebook">facebook</option>
+                  <option value="instagram">instagram</option>
+                  <option value="google">google</option>
+                  <option value="tiktok">tiktok</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="utm-med">Medium (utm_medium)</label>
+                <input id="utm-med" value="cpc" placeholder="cpc / reels / stories">
+              </div>
+              <div class="field">
+                <label for="utm-camp">Nama Kampanye (utm_campaign)</label>
+                <input id="utm-camp" value="promo-trial-jakarta" placeholder="promo-trial-des26">
+              </div>
+              <div class="field">
+                <label for="utm-cont">Konten / Creatives (utm_content)</label>
+                <input id="utm-cont" value="video-rantang-1" placeholder="video-1 / carousel-a">
+              </div>
+              <div class="field is-full">
+                <label for="utm-out">URL Siap Tempel di Facebook Ads Manager</label>
+                <input id="utm-out" readonly>
+              </div>
+              <div class="field is-full">
+                <button type="button" id="btn-copy-utm" class="btn btn-secondary">Salin URL Kampanye UTM</button>
+              </div>
+            </div>
+          </section>
+
+          <section class="panel">
+            <div class="panel-head">
+              <h2>Log Event Pixel & Lead Attribution</h2>
+            </div>
+            <div id="ads-log-table" class="table-wrap"></div>
+          </section>
+        </div>
+
+        <section class="panel" id="backup-dr-panel">
+          <div class="panel-head">
+            <h2>Sistem Backup, Restore & Disaster Recovery (Anti-Down)</h2>
+            <span id="backup-status-badge" class="badge badge-ok">Fail-Safe Aktif</span>
+          </div>
+          <p>Lindungi seluruh database pelanggan, keuangan, kuota, rantang, menu, dan audit log jika sewaktu-waktu server mati atau perangkat bermasalah. Unduh file backup secara berkala (simpan ke Google Drive / disk terpisah) atau pulihkan sistem dalam 1 klik.</p>
+
+          <div class="kpi-grid" style="margin-bottom:16px;">
+            <div class="kpi-card">
+              <div class="kpi-label">Backup Terakhir Diunduh</div>
+              <div class="kpi-val" id="last-backup-time" style="font-size:1.02rem;">Belum pernah</div>
+              <div class="kpi-sub">Disarankan minimal 1x / hari</div>
+            </div>
+            <div class="kpi-card">
+              <div class="kpi-label">Auto-Snapshot Lokal</div>
+              <div class="kpi-val" id="snap-count">0 / 5</div>
+              <div class="kpi-sub">Titik pemulihan cepat (Rollback)</div>
+            </div>
+            <div class="kpi-card">
+              <div class="kpi-label">Total Entitas Terlindungi</div>
+              <div class="kpi-val">15 Tabel</div>
+              <div class="kpi-sub">Termasuk Customer, Keuangan & Audit</div>
+            </div>
+            <div class="kpi-card">
+              <div class="kpi-label">Target Pemulihan (RTO)</div>
+              <div class="kpi-val">&lt; 5 Menit</div>
+              <div class="kpi-sub">Script Cron: <code>scripts/backup.cjs</code></div>
+            </div>
+          </div>
+
+          <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:16px;">
+            <button type="button" id="btn-download-backup" class="btn btn-primary">Download Full Backup (.JSON)</button>
+            <button type="button" id="btn-create-snapshot" class="btn btn-secondary">Simpan Auto-Snapshot Sekarang</button>
+            <label class="btn btn-secondary" style="cursor:pointer;">
+              Restore dari File Backup (.JSON)
+              <input id="input-restore-file" type="file" accept=".json" style="display:none;">
+            </label>
+          </div>
+          <div id="backup-msg" style="margin-bottom:14px;"></div>
+
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead><tr><th>ID Snapshot</th><th>Waktu Simpan</th><th>Jumlah Data</th><th>Aksi Pemulihan</th></tr></thead>
+              <tbody id="snapshot-tbody"></tbody>
+            </table>
+          </div>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <script src="/app/shared/storage.js"></script>
+  <script src="/app/shared/auth.js"></script>
+  <script src="/app/shared/shell.js"></script>
+  <script>
+    const session = EKShell.mount('owner', 'Pengaturan Sistem');
+    if (session) {
+      const s = EKStore.get(EKStore.KEYS.SETTINGS, {});
+      document.getElementById('s-wa').value = s.waAdmin || '6281234567890';
+      document.getElementById('s-dep').value = s.depositAmount || 150000;
+      document.getElementById('s-cuti').value = s.cutoffCutiHour || 20;
+      document.getElementById('s-kit').value = s.cutoffKitchenHour || 21;
+      document.getElementById('s-exp').value = s.quotaExpiryDays || 45;
+      document.getElementById('s-geo').value = s.geofenceRadiusMeters || 100;
+      document.getElementById('s-t3').value = s.prices?.trial3 || 295000;
+      document.getElementById('s-p1').value = s.prices?.personal1 || 1150000;
+
+      document.getElementById('set-form').addEventListener('submit', (e) => {
+        e.preventDefault();
+        s.waAdmin = document.getElementById('s-wa').value.trim();
+        s.depositAmount = Number(document.getElementById('s-dep').value);
+        s.cutoffCutiHour = Number(document.getElementById('s-cuti').value);
+        s.cutoffKitchenHour = Number(document.getElementById('s-kit').value);
+        s.quotaExpiryDays = Number(document.getElementById('s-exp').value);
+        s.geofenceRadiusMeters = Number(document.getElementById('s-geo').value);
+        s.prices = s.prices || {};
+        s.prices.trial3 = Number(document.getElementById('s-t3').value);
+        s.prices.personal1 = Number(document.getElementById('s-p1').value);
+        EKStore.set(EKStore.KEYS.SETTINGS, s);
+        EKStore.appendAudit(session.name, 'owner', 'UPDATE_SYSTEM_SETTINGS', 'ek_system_settings', 'Memperbarui konfigurasi harga, cutoff & geofencing');
+        document.getElementById('set-msg').innerHTML = '<div class="notice notice-ok">Pengaturan sistem berhasil disimpan dan dicatat ke Audit Log.</div>';
+      });
+
+      // Marketing, Ads & Pixel Settings
+      const m = EKStore.get(EKStore.KEYS.MARKETING, { enabled: true, events: { pageView: true, viewContent: true, calculateSavings: true, lead: true, purchase: true } });
+      document.getElementById('m-enabled').checked = m.enabled !== false;
+      document.getElementById('m-fb-pixel').value = m.metaPixelId || '';
+      document.getElementById('m-fb-verify').value = m.metaDomainVerify || '';
+      document.getElementById('m-fb-capi').value = m.metaCapiToken || '';
+      document.getElementById('m-ga4').value = m.ga4Id || '';
+      document.getElementById('m-gads').value = m.googleAdsId || '';
+      document.getElementById('m-gtm').value = m.gtmId || '';
+      document.getElementById('m-tt').value = m.tiktokPixelId || '';
+      document.getElementById('m-utm-wa').checked = m.appendUtmToWa !== false;
+      document.getElementById('ev-pv').checked = m.events?.pageView !== false;
+      document.getElementById('ev-vc').checked = m.events?.viewContent !== false;
+      document.getElementById('ev-calc').checked = m.events?.calculateSavings !== false;
+      document.getElementById('ev-lead').checked = m.events?.lead !== false;
+      document.getElementById('ev-purch').checked = m.events?.purchase !== false;
+
+      const renderAdsLog = () => {
+        const logs = EKStore.get(EKStore.KEYS.LEADS, []);
+        document.getElementById('ads-log-table').innerHTML = `
+          <table class="data-table">
+            <thead><tr><th>Waktu</th><th>Event</th><th>Sumber / Kampanye</th><th>Detail</th></tr></thead>
+            <tbody>
+              ${logs.slice(0, 10).map(l => `
+                <tr>
+                  <td style="white-space:nowrap;">${l.timestamp}</td>
+                  <td><span class="badge badge-ok">${l.event}</span></td>
+                  <td><strong>${l.utmSource || 'direct'}</strong><br><span style="font-size:0.82rem;color:var(--ink-soft);">${l.utmCampaign || '-'}</span></td>
+                  <td>${l.detail}</td>
+                </tr>
+              `).join('') || '<tr><td colspan="4">Belum ada event tercatat.</td></tr>'}
+            </tbody>
+          </table>
+        `;
+      };
+
+      document.getElementById('mkt-form').addEventListener('submit', (e) => {
+        e.preventDefault();
+        const updated = {
+          enabled: document.getElementById('m-enabled').checked,
+          metaPixelId: document.getElementById('m-fb-pixel').value.trim(),
+          metaDomainVerify: document.getElementById('m-fb-verify').value.trim(),
+          metaCapiToken: document.getElementById('m-fb-capi').value.trim(),
+          ga4Id: document.getElementById('m-ga4').value.trim(),
+          googleAdsId: document.getElementById('m-gads').value.trim(),
+          gtmId: document.getElementById('m-gtm').value.trim(),
+          tiktokPixelId: document.getElementById('m-tt').value.trim(),
+          appendUtmToWa: document.getElementById('m-utm-wa').checked,
+          events: {
+            pageView: document.getElementById('ev-pv').checked,
+            viewContent: document.getElementById('ev-vc').checked,
+            calculateSavings: document.getElementById('ev-calc').checked,
+            lead: document.getElementById('ev-lead').checked,
+            purchase: document.getElementById('ev-purch').checked
+          }
+        };
+        EKStore.set(EKStore.KEYS.MARKETING, updated);
+        EKStore.appendAudit(session.name, 'owner', 'UPDATE_MARKETING_PIXELS', 'ek_marketing_settings', `MetaPixel=${updated.metaPixelId || '-'} GA4=${updated.ga4Id || '-'} TikTok=${updated.tiktokPixelId || '-'}`);
+        document.getElementById('mkt-msg').innerHTML = '<div class="notice notice-ok">Pengaturan Pixel & Ads tersimpan dan langsung aktif di Website Publik!</div>';
+      });
+
+      document.getElementById('btn-test-pixel').addEventListener('click', () => {
+        const logs = EKStore.get(EKStore.KEYS.LEADS, []);
+        logs.unshift({
+          id: 'EVT-' + String(Date.now()).slice(-4),
+          event: 'Lead (TEST)',
+          channel: 'Meta Pixel + GA4',
+          utmSource: 'facebook',
+          utmCampaign: 'test-event-owner',
+          detail: 'Uji tembak event konversi Lead dari Pengaturan Owner',
+          value: 295000,
+          timestamp: EKStore.nowWIB()
+        });
+        EKStore.set(EKStore.KEYS.LEADS, logs.slice(0, 50));
+        document.getElementById('mkt-msg').innerHTML = '<div class="notice notice-ok">Test event <strong>Lead</strong> berhasil ditembakkan dan tercatat di Log Event!</div>';
+        renderAdsLog();
+      });
+
+      const buildUtm = () => {
+        const base = 'https://elisabethskitchen.com/';
+        const params = new URLSearchParams();
+        const src = document.getElementById('utm-src').value;
+        const med = document.getElementById('utm-med').value.trim();
+        const camp = document.getElementById('utm-camp').value.trim();
+        const cont = document.getElementById('utm-cont').value.trim();
+        if (src) params.set('utm_source', src);
+        if (med) params.set('utm_medium', med);
+        if (camp) params.set('utm_campaign', camp);
+        if (cont) params.set('utm_content', cont);
+        document.getElementById('utm-out').value = base + '?' + params.toString();
+      };
+      ['utm-src', 'utm-med', 'utm-camp', 'utm-cont'].forEach(id => document.getElementById(id).addEventListener('input', buildUtm));
+      buildUtm();
+
+      document.getElementById('btn-copy-utm').addEventListener('click', () => {
+        navigator.clipboard?.writeText(document.getElementById('utm-out').value);
+        document.getElementById('mkt-msg').innerHTML = '<div class="notice notice-ok">URL kampanye UTM berhasil disalin! Siap ditempel di Facebook / Instagram Ads Manager.</div>';
+      });
+
+      renderAdsLog();
+
+      // Backup, Restore & Disaster Recovery
+      const SNAP_KEY = 'ek_auto_backup_snapshots';
+      const LAST_BK_KEY = 'ek_last_backup_downloaded';
+
+      const buildFullBackupPayload = () => {
+        const data = {};
+        Object.entries(EKStore.KEYS).forEach(([name, k]) => {
+          if (name === 'SESSION' || name === 'PING') return;
+          data[k] = EKStore.get(k, null);
+        });
+        return {
+          app: "Elisabeth's Kitchen Ecosystem",
+          schemaVersion: '1.3.0',
+          createdAt: EKStore.nowWIB(),
+          createdBy: session.name,
+          tablesCount: Object.keys(data).length,
+          data
+        };
+      };
+
+      const renderSnapshots = () => {
+        const snaps = EKStore.get(SNAP_KEY, []);
+        const lastBk = localStorage.getItem(LAST_BK_KEY) || 'Belum pernah';
+        document.getElementById('last-backup-time').textContent = lastBk;
+        document.getElementById('snap-count').textContent = `${snaps.length} / 5`;
+        document.getElementById('snapshot-tbody').innerHTML = snaps.map(sn => `
+          <tr>
+            <td><strong>${sn.id}</strong></td>
+            <td>${sn.createdAt}</td>
+            <td>${sn.tablesCount} entitas data</td>
+            <td><button type="button" class="btn btn-secondary btn-sm" onclick="restoreSnapshot('${sn.id}')">Rollback ke Titik Ini</button></td>
+          </tr>
+        `).join('') || '<tr><td colspan="4">Belum ada auto-snapshot. Klik "Simpan Auto-Snapshot Sekarang".</td></tr>';
+      };
+
+      window.restoreSnapshot = (id) => {
+        if (!confirm('Pulihkan seluruh data sistem ke snapshot ' + id + '? Data perubahan setelah snapshot ini akan ditimpa.')) return;
+        const snaps = EKStore.get(SNAP_KEY, []);
+        const target = snaps.find(s => s.id === id);
+        if (!target || !target.data) return;
+        Object.entries(target.data).forEach(([k, v]) => {
+          if (v !== null && v !== undefined) localStorage.setItem(k, JSON.stringify(v));
+        });
+        EKStore.appendAudit(session.name, 'owner', 'RESTORE_SNAPSHOT', id, 'Rollback sistem berhasil dari snapshot lokal');
+        document.getElementById('backup-msg').innerHTML = `<div class="notice notice-ok">Sistem berhasil di-rollback ke snapshot <strong>${id}</strong>!</div>`;
+        renderSnapshots();
+      };
+
+      document.getElementById('btn-download-backup').addEventListener('click', () => {
+        const payload = buildFullBackupPayload();
+        const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+        const a = document.createElement('a');
+        const stamp = new Date().toISOString().slice(0, 16).replace(/[:T]/g, '-');
+        a.href = URL.createObjectURL(blob);
+        a.download = `elisabeths-kitchen-backup-${stamp}.json`;
+        a.click();
+        const nowStr = EKStore.nowWIB();
+        localStorage.setItem(LAST_BK_KEY, nowStr);
+        EKStore.appendAudit(session.name, 'owner', 'DOWNLOAD_FULL_BACKUP', 'ALL_TABLES', `Unduh full backup (${payload.tablesCount} tabel)`);
+        document.getElementById('backup-msg').innerHTML = '<div class="notice notice-ok">Full Backup (.JSON) berhasil diunduh! Simpan salinan ini di Google Drive atau penyimpanan eksternal.</div>';
+        renderSnapshots();
+      });
+
+      document.getElementById('btn-create-snapshot').addEventListener('click', () => {
+        const payload = buildFullBackupPayload();
+        const snaps = EKStore.get(SNAP_KEY, []);
+        snaps.unshift({ id: 'SNAP-' + String(Date.now()).slice(-5), createdAt: payload.createdAt, tablesCount: payload.tablesCount, data: payload.data });
+        localStorage.setItem(SNAP_KEY, JSON.stringify(snaps.slice(0, 5)));
+        EKStore.appendAudit(session.name, 'owner', 'CREATE_AUTO_SNAPSHOT', 'LOCAL_SNAPSHOT', 'Simpan titik pemulihan cepat (rollback)');
+        document.getElementById('backup-msg').innerHTML = '<div class="notice notice-ok">Auto-Snapshot berhasil disimpan sebagai titik pemulihan cepat.</div>';
+        renderSnapshots();
+      });
+
+      document.getElementById('input-restore-file').addEventListener('change', (e) => {
+        const file = e.target.files && e.target.files[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = () => {
+          try {
+            const parsed = JSON.parse(String(reader.result));
+            if (!parsed || !parsed.data || typeof parsed.data !== 'object') throw new Error('Format file backup tidak valid.');
+            if (!confirm(`Pulihkan sistem dari file "${file.name}" (dibuat ${parsed.createdAt || '-'})?`)) return;
+            Object.entries(parsed.data).forEach(([k, v]) => {
+              if (v !== null && v !== undefined) localStorage.setItem(k, JSON.stringify(v));
+            });
+            EKStore.appendAudit(session.name, 'owner', 'RESTORE_FROM_FILE', file.name, 'Pemulihan sistem dari file backup eksternal');
+            document.getElementById('backup-msg').innerHTML = `<div class="notice notice-ok">Disaster Recovery berhasil! Seluruh data dari <strong>${file.name}</strong> telah dipulihkan.</div>`;
+            renderSnapshots();
+          } catch (err) {
+            document.getElementById('backup-msg').innerHTML = `<div class="notice notice-danger">Gagal restore: ${err.message}</div>`;
+          }
+          e.target.value = '';
+        };
+        reader.readAsText(file);
+      });
+
+      renderSnapshots();
+    }
+  </script>
+</body>
+</html>

@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Dashboard Tugas Admin CS — Elisabeth's Kitchen</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/app/shared/style.css">
+</head>
+<body>
+  <div class="app-shell">
+    <aside id="app-sidebar" class="app-sidebar"></aside>
+    <div class="app-main">
+      <header id="app-topbar" class="app-topbar"></header>
+      <main class="app-content">
+        <div class="notice">
+          <strong>Mode Pekerja CS (RBAC Aktif):</strong> Fokus pada pelayanan pelanggan, moderasi review, dan pemantauan kurir. Akses omset, keuangan, dan nomor HP mentah pelanggan terkunci untuk Owner.
+        </div>
+
+        <section class="kpi-grid" id="admin-kpis"></section>
+
+        <div class="grid-2">
+          <section class="panel">
+            <div class="panel-head">
+              <h2>Antrean Cuti Darurat (> 20.00 WIB)</h2>
+              <a href="/app/admin/chat" class="btn btn-primary btn-sm">Buka Live Chat</a>
+            </div>
+            <div id="admin-cuti-list" class="table-wrap"></div>
+          </section>
+
+          <section class="panel">
+            <div class="panel-head">
+              <h2>Reminder Perpanjangan & Tunggakan Rantang</h2>
+              <a href="/app/admin/kelola-customer" class="btn btn-secondary btn-sm">Kelola Customer</a>
+            </div>
+            <div id="admin-followup" class="table-wrap"></div>
+          </section>
+        </div>
+      </main>
+    </div>
+  </div>
+
+  <script src="/app/shared/storage.js"></script>
+  <script src="/app/shared/auth.js"></script>
+  <script src="/app/shared/shell.js"></script>
+  <script>
+    const session = EKShell.mount('admin', 'Dashboard Tugas Harian CS');
+    if (session) {
+      const chats = EKStore.get(EKStore.KEYS.CHATS, []);
+      const cutis = EKStore.get(EKStore.KEYS.CUTI, []);
+      const reviews = EKStore.get(EKStore.KEYS.REVIEWS, []);
+      const customers = EKStore.get(EKStore.KEYS.CUSTOMERS, []);
+      const couriers = EKStore.get(EKStore.KEYS.COURIERS, []);
+
+      const unclaimed = chats.filter(c => !c.claimedBy).length;
+      const pendingCuti = cutis.filter(c => c.status === 'PENDING_ADMIN');
+      const pendingRev = reviews.filter(r => r.status === 'PENDING').length;
+      const rescueNeed = couriers.filter(c => c.status === 'NEED_RESCUE').length;
+
+      document.getElementById('admin-kpis').innerHTML = `
+        <div class="kpi-card"><div class="kpi-label">Chat Belum Di-Claim</div><div class="kpi-val">${unclaimed} Chat</div><div class="kpi-sub">Total ${chats.length} percakapan aktif</div></div>
+        <div class="kpi-card"><div class="kpi-label">Cuti Darurat Pending</div><div class="kpi-val">${pendingCuti.length} Tiket</div><div class="kpi-sub">Cuti reguler <20.00 auto-approve</div></div>
+        <div class="kpi-card"><div class="kpi-label">Review Menunggu Moderasi</div><div class="kpi-val">${pendingRev} Review</div><div class="kpi-sub">ACC ke Web / SKIP ke Dapur</div></div>
+        <div class="kpi-card"><div class="kpi-label">Kurir Butuh Rescue</div><div class="kpi-val">${rescueNeed} Kurir</div><div class="kpi-sub">Koordinasi transfer stop</div></div>
+      `;
+
+      document.getElementById('admin-cuti-list').innerHTML = `
+        <table class="data-table">
+          <thead><tr><th>Pelanggan</th><th>Tanggal</th><th>Alasan</th><th>Status</th></tr></thead>
+          <tbody>
+            ${pendingCuti.map(c => `
+              <tr>
+                <td><strong>${c.customerName}</strong></td>
+                <td>${c.date}</td>
+                <td>${c.reason || '-'}</td>
+                <td><span class="badge badge-warn">${c.status}</span></td>
+              </tr>
+            `).join('') || '<tr><td colspan="4">Tidak ada antrean cuti darurat.</td></tr>'}
+          </tbody>
+        </table>
+      `;
+
+      const needFollow = customers.filter(c => c.quotaRemaining <= 5 || c.rantangOutstanding >= 2);
+      document.getElementById('admin-followup').innerHTML = `
+        <table class="data-table">
+          <thead><tr><th>Pelanggan (No. Tersamar)</th><th>Sisa Kuota</th><th>Rantang Beredar</th></tr></thead>
+          <tbody>
+            ${needFollow.map(c => `
+              <tr>
+                <td><strong>${c.name}</strong><br><span style="font-size:0.84rem;color:var(--ink-soft);">${EKStore.maskPhone(c.phone)}</span></td>
+                <td><span class="badge ${c.quotaRemaining <= 5 ? 'badge-warn' : 'badge-ok'}">${c.quotaRemaining} hari</span></td>
+                <td><span class="badge ${c.rantangOutstanding >= 3 ? 'badge-danger' : 'badge-info'}">${c.rantangOutstanding} wadah</span></td>
+              </tr>
+            `).join('')}
+          </tbody>
+        </table>
+      `;
+    }
+  </script>
+</body>
+</html>

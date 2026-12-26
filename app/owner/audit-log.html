@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Audit Log Keamanan — Elisabeth's Kitchen</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/app/shared/style.css">
+</head>
+<body>
+  <div class="app-shell">
+    <aside id="app-sidebar" class="app-sidebar"></aside>
+    <div class="app-main">
+      <header id="app-topbar" class="app-topbar"></header>
+      <main class="app-content">
+        <section class="panel">
+          <div class="panel-head">
+            <h2>Immutable Security & Activity Audit Log</h2>
+            <span class="badge badge-accent">Anti-Fraud Internal · Owner Only</span>
+          </div>
+          <p style="color:var(--ink-soft);">Seluruh aksi sensitif (edit preferensi, ACC cuti darurat, moderasi review, export CSV, perubahan harga, dan refund deposit) tercatat permanen di bawah ini.</p>
+          <div id="audit-table" class="table-wrap"></div>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <script src="/app/shared/storage.js"></script>
+  <script src="/app/shared/auth.js"></script>
+  <script src="/app/shared/shell.js"></script>
+  <script>
+    const session = EKShell.mount('owner', 'Audit Log Keamanan');
+    if (session) {
+      const logs = EKStore.get(EKStore.KEYS.AUDIT, []);
+      document.getElementById('audit-table').innerHTML = `
+        <table class="data-table">
+          <thead><tr><th>Waktu WIB</th><th>Aktor & Peran</th><th>Aksi</th><th>Target</th><th>Detail</th></tr></thead>
+          <tbody>
+            ${logs.map(l => `
+              <tr>
+                <td style="white-space:nowrap;">${l.timestamp}</td>
+                <td><strong>${l.actor}</strong> <span class="badge badge-info">${l.role}</span></td>
+                <td><strong>${l.action}</strong></td>
+                <td>${l.target}</td>
+                <td>${l.detail}</td>
+              </tr>
+            `).join('')}
+          </tbody>
+        </table>
+      `;
+    }
+  </script>
+</body>
+</html>

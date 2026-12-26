@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Cek Report Kurir — Elisabeth's Kitchen</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/app/shared/style.css">
+</head>
+<body>
+  <div class="app-shell">
+    <aside id="app-sidebar" class="app-sidebar"></aside>
+    <div class="app-main">
+      <header id="app-topbar" class="app-topbar"></header>
+      <main class="app-content">
+        <section class="panel">
+          <div class="panel-head"><h2>Progress Armada Kurir & Rescue Stop</h2></div>
+          <div id="courier-table" class="table-wrap"></div>
+        </section>
+
+        <section class="panel">
+          <div class="panel-head"><h2>Inspeksi Bukti POD Watermark & Geofencing</h2></div>
+          <div id="pod-inspect" class="table-wrap"></div>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <script src="/app/shared/storage.js"></script>
+  <script src="/app/shared/auth.js"></script>
+  <script src="/app/shared/shell.js"></script>
+  <script>
+    const session = EKShell.mount('admin', 'Cek Report Kurir & Inspeksi POD');
+    if (session) {
+      const render = () => {
+        const couriers = EKStore.get(EKStore.KEYS.COURIERS, []);
+        document.getElementById('courier-table').innerHTML = `
+          <table class="data-table">
+            <thead><tr><th>Kurir</th><th>Klaster</th><th>Progress Stop / Paket</th><th>Status</th><th>Aksi</th></tr></thead>
+            <tbody>
+              ${couriers.map(c => `
+                <tr>
+                  <td><strong>${c.id} · ${c.name}</strong></td>
+                  <td>${c.cluster}</td>
+                  <td>${c.stopsDone}/${c.stopsTotal} stop (${c.packagesDone}/${c.packagesTotal} paket)</td>
+                  <td><span class="badge ${c.status === 'NEED_RESCUE' ? 'badge-danger' : c.status === 'COMPLETED' ? 'badge-ok' : 'badge-info'}">${c.status}</span></td>
+                  <td>${c.status === 'NEED_RESCUE' ? `<button type="button" class="btn btn-primary btn-sm" onclick="dispatchRescue('${c.id}')">Transfer Sisa Stop ke Backup</button>` : 'Normal'}</td>
+                </tr>
+              `).join('')}
+            </tbody>
+          </table>
+        `;
+
+        const pods = EKStore.get(EKStore.KEYS.POD, []);
+        document.getElementById('pod-inspect').innerHTML = `
+          <table class="data-table">
+            <thead><tr><th>Waktu</th><th>Kurir</th><th>Pelanggan</th><th>Jarak Geofencing</th><th>Foto & Status</th></tr></thead>
+            <tbody>
+              ${pods.map(p => `
+                <tr>
+                  <td>${p.timestamp}</td>
+                  <td>${p.courierName}</td>
+                  <td><strong>${p.customerName}</strong><br><span style="font-size:0.84rem;color:var(--ink-soft);">${p.address}</span></td>
+                  <td><span class="badge ${p.distanceMeters <= 100 ? 'badge-ok' : 'badge-danger'}">${p.distanceMeters}m</span></td>
+                  <td>${p.photoCount} foto · <span class="badge badge-ok">${p.status}</span></td>
+                </tr>
+              `).join('')}
+            </tbody>
+          </table>
+        `;
+      };
+
+      window.dispatchRescue = (id) => {
+        const couriers = EKStore.get(EKStore.KEYS.COURIERS, []);
+        const c = couriers.find(x => x.id === id);
+        if (!c) return;
+        c.status = 'RESCUE_ASSIGNED';
+        EKStore.set(EKStore.KEYS.COURIERS, couriers);
+        EKStore.appendAudit(session.name, session.role, 'DISPATCH_RESCUE', id, 'Sisa stop dialihkan ke kurir backup klaster terdekat');
+        render();
+      };
+
+      render();
+    }
+  </script>
+</body>
+</html>

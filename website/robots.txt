@@ -1,0 +1,8 @@
+User-agent: *
+Allow: /
+Disallow: /app/admin/
+Disallow: /app/owner/
+Disallow: /app/dapur/
+Disallow: /app/kurir/
+
+Sitemap: https://elisabethskitchen.com/sitemap.xml

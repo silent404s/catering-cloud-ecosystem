@@ -1,0 +1,13 @@
+{
+  "appId": "com.elisabethskitchen.courier",
+  "appName": "Elisabeth's Kitchen Kurir",
+  "webDir": "app",
+  "versionName": "1.1.0",
+  "versionCode": 2,
+  "android": {
+    "minWebViewVersion": 100,
+    "allowMixedContent": false,
+    "backgroundColor": "#1E1715"
+  },
+  "notes": "Profil Internal Ops (APK Kurir). Menggunakan izin Kamera Live-Only, GPS Foreground Service saat shift, dan Offline Queue POD."
+}

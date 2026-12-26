@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Kelola Kalender Menu & Libur — Elisabeth's Kitchen</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/app/shared/style.css">
+</head>
+<body>
+  <div class="app-shell">
+    <aside id="app-sidebar" class="app-sidebar"></aside>
+    <div class="app-main">
+      <header id="app-topbar" class="app-topbar"></header>
+      <main class="app-content">
+        <div class="grid-2">
+          <section class="panel">
+            <div class="panel-head">
+              <h2>Publish Menu Bulan Depan</h2>
+              <span class="badge badge-info">Sinkron Website & App</span>
+            </div>
+            <p>Secara default pelanggan hanya melihat bulan berjalan. Aktifkan saklar di bawah pada pertengahan bulan agar jadwal bulan depan terbuka.</p>
+            <label class="check-item" style="margin-bottom:14px;">
+              <input type="checkbox" id="toggle-publish"> Tampilkan Kalender Bulan Depan ke Publik & Pelanggan
+            </label>
+            <div id="pub-msg"></div>
+          </section>
+
+          <section class="panel">
+            <div class="panel-head">
+              <h2>Atur Hari Libur Nasional / Kendala Dapur</h2>
+              <span class="badge badge-ok">Default: Sabtu & Minggu</span>
+            </div>
+            <form id="holiday-form" style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:14px;">
+              <input id="holiday-date" type="date" required style="min-height:44px;padding:8px 12px;border:1px solid var(--border);background:var(--bg);">
+              <button type="submit" class="btn btn-primary btn-sm">Tambah Libur Custom</button>
+            </form>
+            <div id="holiday-list"></div>
+          </section>
+        </div>
+
+        <section class="panel">
+          <div class="panel-head"><h2>Override Menu Tanggal Tertentu</h2></div>
+          <form id="menu-override-form" class="form-grid">
+            <div class="field"><label for="mo-date">Tanggal</label><input id="mo-date" type="date" required value="2026-12-28"></div>
+            <div class="field"><label for="mo-main">Hidangan Utama</label><input id="mo-main" required placeholder="Contoh: Rendang Sapi Empuk (Pengganti Ayam)"></div>
+            <div class="field"><label for="mo-side">Lauk Pendamping</label><input id="mo-side" required placeholder="Contoh: Telur Balado Pisah"></div>
+            <div class="field"><label for="mo-veg">Sayur & Sup</label><input id="mo-veg" required placeholder="Contoh: Daun Singkong + Sup Bening"></div>
+            <div class="field is-full"><button type="submit" class="btn btn-primary">Simpan Perubahan Menu</button></div>
+          </form>
+          <div id="mo-msg" style="margin-top:12px;"></div>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <script src="/app/shared/storage.js"></script>
+  <script src="/app/shared/auth.js"></script>
+  <script src="/app/shared/shell.js"></script>
+  <script>
+    const session = EKShell.mount('admin', 'Kelola Kalender Menu & Libur');
+    if (session) {
+      const render = () => {
+        const cal = EKStore.get(EKStore.KEYS.MENU, { publishNextMonth: false, customHolidays: [], days: {} });
+        document.getElementById('toggle-publish').checked = !!cal.publishNextMonth;
+        document.getElementById('holiday-list').innerHTML = (cal.customHolidays || []).map(d => `
+          <div style="display:flex;justify-content:space-between;align-items:center;padding:8px 0;border-bottom:1px solid var(--border);">
+            <strong>${d} (Libur Custom Dapur)</strong>
+            <button type="button" class="btn btn-danger btn-sm" onclick="removeHoliday('${d}')">Hapus</button>
+          </div>
+        `).join('') || '<p style="color:var(--ink-soft);">Belum ada libur custom tambahan.</p>';
+      };
+
+      document.getElementById('toggle-publish').addEventListener('change', (e) => {
+        const cal = EKStore.get(EKStore.KEYS.MENU, { publishNextMonth: false, customHolidays: [], days: {} });
+        cal.publishNextMonth = e.target.checked;
+        EKStore.set(EKStore.KEYS.MENU, cal);
+        EKStore.appendAudit(session.name, session.role, 'TOGGLE_PUBLISH_NEXT_MONTH', 'menu_calendar', 'publishNextMonth=' + cal.publishNextMonth);
+        document.getElementById('pub-msg').innerHTML = '<div class="notice notice-ok">Status publish bulan depan diperbarui dan langsung sinkron ke Website Publik!</div>';
+      });
+
+      document.getElementById('holiday-form').addEventListener('submit', (e) => {
+        e.preventDefault();
+        const d = document.getElementById('holiday-date').value;
+        const cal = EKStore.get(EKStore.KEYS.MENU, { publishNextMonth: false, customHolidays: [], days: {} });
+        cal.customHolidays = cal.customHolidays || [];
+        if (!cal.customHolidays.includes(d)) cal.customHolidays.push(d);
+        EKStore.set(EKStore.KEYS.MENU, cal);
+        EKStore.appendAudit(session.name, session.role, 'ADD_CUSTOM_HOLIDAY', d, 'Menambahkan libur nasional/kendala dapur; kuota pelanggan otomatis bergeser');
+        render();
+      });
+
+      window.removeHoliday = (d) => {
+        const cal = EKStore.get(EKStore.KEYS.MENU, { publishNextMonth: false, customHolidays: [], days: {} });
+        cal.customHolidays = (cal.customHolidays || []).filter(x => x !== d);
+        EKStore.set(EKStore.KEYS.MENU, cal);
+        render();
+      };
+
+      document.getElementById('menu-override-form').addEventListener('submit', (e) => {
+        e.preventDefault();
+        const cal = EKStore.get(EKStore.KEYS.MENU, { publishNextMonth: false, customHolidays: [], days: {} });
+        cal.days = cal.days || {};
+        const dt = document.getElementById('mo-date').value;
+        cal.days[dt] = {
+          main: document.getElementById('mo-main').value.trim(),
+          side: document.getElementById('mo-side').value.trim(),
+          veg: document.getElementById('mo-veg').value.trim(),
+          soup: 'Sup Harian Dapur',
+          kidSafe: true
+        };
+        EKStore.set(EKStore.KEYS.MENU, cal);
+        EKStore.appendAudit(session.name, session.role, 'OVERRIDE_MENU', dt, cal.days[dt].main);
+        document.getElementById('mo-msg').innerHTML = `<div class="notice notice-ok">Menu tanggal ${dt} berhasil diperbarui di Website & Aplikasi!</div>`;
+      });
+
+      render();
+    }
+  </script>
+</body>
+</html>

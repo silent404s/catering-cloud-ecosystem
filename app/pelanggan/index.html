@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Dashboard Pelanggan — Elisabeth's Kitchen</title>
+  <link rel="manifest" href="/app/shared/manifest.json">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/app/shared/style.css">
+</head>
+<body>
+  <div class="app-shell">
+    <aside id="app-sidebar" class="app-sidebar"></aside>
+    <div class="app-main">
+      <header id="app-topbar" class="app-topbar"></header>
+      <main class="app-content">
+        <div id="review-banner" class="notice">
+          <strong>Pengingat Review Harian (+6 jam pasca-antar):</strong> Paket makan hari ini telah tiba pukul 10:12 WIB. Luangkan 10 detik untuk menilai rasa masakan hari ini.
+          <a href="/app/pelanggan/review" class="btn btn-primary btn-sm" style="margin-left:10px;">Isi Review Sekarang</a>
+        </div>
+
+        <section class="kpi-grid" id="cust-kpis"></section>
+
+        <div class="grid-2">
+          <section class="panel">
+            <div class="panel-head">
+              <h2>Menu Hari Ini & Status Pengantaran</h2>
+              <span class="badge badge-ok">TIBA DI LOBBY</span>
+            </div>
+            <p><strong id="today-menu-main">Ayam Goreng Lengkuas</strong></p>
+            <p style="color:var(--ink-soft);">Tahu Tempe Bacem · Sayur Asem Jakarta · Sup Jagung Manis (Sambal Dipisah, Non-Pedas Balita).</p>
+            <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:14px;">
+              <a href="/app/pelanggan/lacak" class="btn btn-primary btn-sm">Lihat Foto POD</a>
+              <a href="/app/pelanggan/kalender-cuti" class="btn btn-secondary btn-sm">Atur Cuti H-1</a>
+            </div>
+          </section>
+
+          <section class="panel">
+            <div class="panel-head">
+              <h2>Aksi Cepat Layanan</h2>
+              <span class="badge badge-info" id="cust-pkg-badge">Paket Aktif</span>
+            </div>
+            <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;">
+              <a href="/app/pelanggan/kalender-cuti" class="btn btn-secondary">Saklar Cuti Auto-Approve</a>
+              <a href="/app/pelanggan/preferensi" class="btn btn-secondary">Preferensi & Alergi</a>
+              <a href="/app/pelanggan/chat" class="btn btn-secondary">Chat Admin CS</a>
+              <a href="/app/pelanggan/invoice" class="btn btn-secondary">Invoice & Bayar QRIS</a>
+              <a href="/app/pelanggan/pin-alamat" class="btn btn-secondary">Pin Alamat / Apartemen</a>
+              <a href="/app/pelanggan/akun" class="btn btn-secondary">Kode Referral</a>
+            </div>
+          </section>
+        </div>
+      </main>
+    </div>
+  </div>
+
+  <script src="/app/shared/storage.js"></script>
+  <script src="/app/shared/auth.js"></script>
+  <script src="/app/shared/shell.js"></script>
+  <script>
+    const session = EKShell.mount('pelanggan', 'Dashboard Pelanggan');
+    if (session) {
+      const customers = EKStore.get(EKStore.KEYS.CUSTOMERS, []);
+      const me = customers.find(c => c.id === session.customerId) || customers[0];
+      document.getElementById('cust-pkg-badge').textContent = me.packageType;
+      document.getElementById('cust-kpis').innerHTML = `
+        <div class="kpi-card">
+          <div class="kpi-label">Kuota Makan Tersisa</div>
+          <div class="kpi-val">${me.quotaRemaining} / ${me.quotaTotal} hari</div>
+          <div class="kpi-sub">Berlaku s/d ${me.quotaExpiresAt} (maks 45 hari)</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label">Paket & Jumlah Wadah</div>
+          <div class="kpi-val">${me.packageCount} Paket</div>
+          <div class="kpi-sub">${me.containerType === 'rantang' ? 'Rantang Stainless 304' : 'Wadah Sekali Pakai'}</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label">Rantang di Rumah Anda</div>
+          <div class="kpi-val">${me.rantangOutstanding} Wadah</div>
+          <div class="kpi-sub">Deposit tersimpan: ${EKStore.formatRupiah(me.depositPaid)}</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label">Lokasi Pengantaran</div>
+          <div class="kpi-val">${me.locationType === 'apartment' ? 'Apartemen' : 'Rumah Tapak'}</div>
+          <div class="kpi-sub">${me.city} · ${me.district}</div>
+        </div>
+      `;
+    }
+  </script>
+</body>
+</html>

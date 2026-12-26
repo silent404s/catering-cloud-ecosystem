@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Manajemen Staff, Dapur & Kurir — Elisabeth's Kitchen</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/app/shared/style.css">
+</head>
+<body>
+  <div class="app-shell">
+    <aside id="app-sidebar" class="app-sidebar"></aside>
+    <div class="app-main">
+      <header id="app-topbar" class="app-topbar"></header>
+      <main class="app-content">
+        <section class="panel">
+          <div class="panel-head">
+            <h2>Akun Staff Internal (RBAC)</h2>
+          </div>
+          <div id="staff-table" class="table-wrap"></div>
+        </section>
+
+        <section class="panel">
+          <div class="panel-head">
+            <h2>KPI Armada Kurir (42 Kurir) & Broadcast Darurat</h2>
+            <button type="button" id="btn-broadcast" class="btn btn-danger btn-sm">Broadcast Darurat ke Semua Kurir</button>
+          </div>
+          <div id="kurir-kpi-table" class="table-wrap"></div>
+          <div id="bc-msg" style="margin-top:12px;"></div>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <script src="/app/shared/storage.js"></script>
+  <script src="/app/shared/auth.js"></script>
+  <script src="/app/shared/shell.js"></script>
+  <script>
+    const session = EKShell.mount('owner', 'Manajemen Staff, Dapur & Kurir');
+    if (session) {
+      const render = () => {
+        const users = EKStore.get(EKStore.KEYS.USERS, []).filter(u => u.role !== 'pelanggan');
+        document.getElementById('staff-table').innerHTML = `
+          <table class="data-table">
+            <thead><tr><th>Nama</th><th>Peran</th><th>Status Akses</th><th>Aksi</th></tr></thead>
+            <tbody>
+              ${users.map(u => `
+                <tr>
+                  <td><strong>${u.name}</strong></td>
+                  <td><span class="badge badge-info">${u.role.toUpperCase()}</span></td>
+                  <td><span class="badge ${u.active ? 'badge-ok' : 'badge-danger'}">${u.active ? 'AKTIF' : 'NONAKTIF'}</span></td>
+                  <td>${u.role !== 'owner' ? `<button type="button" class="btn btn-secondary btn-sm" onclick="toggleStaff('${u.id}')">${u.active ? 'Cabut Akses' : 'Aktifkan'}</button>` : 'Owner'}</td>
+                </tr>
+              `).join('')}
+            </tbody>
+          </table>
+        `;
+
+        const couriers = EKStore.get(EKStore.KEYS.COURIERS, []);
+        document.getElementById('kurir-kpi-table').innerHTML = `
+          <table class="data-table">
+            <thead><tr><th>Kurir</th><th>Klaster</th><th>Ketepatan Waktu (<11.30)</th><th>Progress Hari Ini</th><th>Status</th></tr></thead>
+            <tbody>
+              ${couriers.map(c => `
+                <tr>
+                  <td><strong>${c.id} · ${c.name}</strong></td>
+                  <td>${c.cluster}</td>
+                  <td><strong>${c.onTimeRate}%</strong></td>
+                  <td>${c.stopsDone}/${c.stopsTotal} stop</td>
+                  <td><span class="badge ${c.status === 'NEED_RESCUE' ? 'badge-danger' : 'badge-ok'}">${c.status}</span></td>
+                </tr>
+              `).join('')}
+            </tbody>
+          </table>
+        `;
+      };
+
+      window.toggleStaff = (id) => {
+        const users = EKStore.get(EKStore.KEYS.USERS, []);
+        const u = users.find(x => x.id === id);
+        if (!u) return;
+        u.active = !u.active;
+        EKStore.set(EKStore.KEYS.USERS, users);
+        EKStore.appendAudit(session.name, 'owner', 'TOGGLE_STAFF_ACCESS', id, `${u.name} active=${u.active}`);
+        render();
+      };
+
+      document.getElementById('btn-broadcast').addEventListener('click', () => {
+        const msg = prompt('Masukkan pesan broadcast darurat untuk 42 kurir (misal info banjir/kemacetan):');
+        if (!msg) return;
+        EKStore.appendAudit(session.name, 'owner', 'BROADCAST_COURIERS', 'ALL_42_COURIERS', msg);
+        document.getElementById('bc-msg').innerHTML = `<div class="notice notice-ok">Broadcast darurat berhasil disiarkan ke 42 kurir: "${msg}"</div>`;
+      });
+
+      render();
+    }
+  </script>
+</body>
+</html>

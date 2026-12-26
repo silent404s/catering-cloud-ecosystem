@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Laporan Keuangan & Deposit — Elisabeth's Kitchen</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/app/shared/style.css">
+</head>
+<body>
+  <div class="app-shell">
+    <aside id="app-sidebar" class="app-sidebar"></aside>
+    <div class="app-main">
+      <header id="app-topbar" class="app-topbar"></header>
+      <main class="app-content">
+        <section class="kpi-grid" id="fin-kpis"></section>
+        <section class="panel">
+          <div class="panel-head"><h2>Rekap Tagihan & Rekonsiliasi Payment Gateway</h2></div>
+          <div id="fin-table" class="table-wrap"></div>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <div id="owner-rcp-modal" class="modal-backdrop" role="dialog" aria-modal="true">
+    <div class="receipt-card">
+      <div class="receipt-header">
+        <div style="font-size:1.15rem;font-weight:700;">Elisabeth's Kitchen</div>
+        <div style="font-size:0.82rem;color:var(--ink-soft);">Salinan Resi Pembayaran (Owner)</div>
+      </div>
+      <div id="owner-rcp-body"></div>
+      <div class="no-print" style="display:flex;gap:8px;flex-wrap:wrap;margin-top:16px;">
+        <button type="button" id="owner-btn-print" class="btn btn-secondary" style="flex:1;">Cetak / Simpan PDF</button>
+        <a id="owner-btn-wa" href="#" target="_blank" rel="noopener noreferrer" class="btn btn-primary" style="flex:1;">Kirim Resi ke WA User</a>
+        <button type="button" id="owner-btn-close" class="btn btn-secondary">Tutup</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="/app/shared/storage.js"></script>
+  <script src="/app/shared/auth.js"></script>
+  <script src="/app/shared/wa-helper.js"></script>
+  <script src="/app/shared/shell.js"></script>
+  <script>
+    const session = EKShell.mount('owner', 'Laporan Keuangan & Rekonsiliasi');
+    if (session) {
+      const invoices = EKStore.get(EKStore.KEYS.INVOICES, []);
+      const customers = EKStore.get(EKStore.KEYS.CUSTOMERS, []);
+      const paid = invoices.filter(i => i.status === 'PAID').reduce((s, i) => s + Number(i.amount), 0);
+      const unpaid = invoices.filter(i => i.status !== 'PAID').reduce((s, i) => s + Number(i.amount), 0);
+      const totalDep = customers.reduce((s, c) => s + Number(c.depositPaid || 0), 0);
+
+      document.getElementById('fin-kpis').innerHTML = `
+        <div class="kpi-card"><div class="kpi-label">Pendapatan Lunas</div><div class="kpi-val">${EKStore.formatRupiah(paid)}</div><div class="kpi-sub">QRIS & Virtual Account</div></div>
+        <div class="kpi-card"><div class="kpi-label">Piutang / Menunggu Bayar</div><div class="kpi-val">${EKStore.formatRupiah(unpaid)}</div><div class="kpi-sub">Perlu reminder H-3/H-1</div></div>
+        <div class="kpi-card"><div class="kpi-label">Buku Besar Deposit Wadah</div><div class="kpi-val">${EKStore.formatRupiah(totalDep)}</div><div class="kpi-sub">Dana titipan pelanggan aktif</div></div>
+        <div class="kpi-card"><div class="kpi-label">Total Transaksi</div><div class="kpi-val">${invoices.length} Inv</div><div class="kpi-sub">Terekonsiliasi otomatis</div></div>
+      `;
+
+      document.getElementById('fin-table').innerHTML = `
+        <table class="data-table">
+          <thead><tr><th>Invoice</th><th>Tanggal</th><th>Pelanggan</th><th>Item</th><th>Nominal</th><th>Metode</th><th>Status</th><th>Resi</th></tr></thead>
+          <tbody>
+            ${invoices.map(i => `
+              <tr>
+                <td><strong>${i.id}</strong></td>
+                <td>${i.date}</td>
+                <td>${i.customerName}</td>
+                <td>${i.item}</td>
+                <td><strong>${EKStore.formatRupiah(i.amount)}</strong></td>
+                <td>${i.method}</td>
+                <td><span class="badge ${i.status === 'PAID' ? 'badge-ok' : 'badge-warn'}">${i.status}</span></td>
+                <td>${i.status === 'PAID' ? `<button type="button" class="btn btn-secondary btn-sm" onclick="openOwnerReceipt('${i.id}')">Cetak Resi</button>` : '-'}</td>
+              </tr>
+            `).join('')}
+          </tbody>
+        </table>
+      `;
+
+      const oModal = document.getElementById('owner-rcp-modal');
+      window.openOwnerReceipt = (id) => {
+        const inv = invoices.find(x => x.id === id);
+        if (!inv) return;
+        const cust = customers.find(c => c.id === inv.customerId);
+        const rcpNo = inv.receiptNo || ('RCP-' + inv.id.replace('INV-', ''));
+        const paidAt = inv.paidAt || (inv.date + ', 10:00 WIB');
+        document.getElementById('owner-rcp-body').innerHTML = `
+          <div class="receipt-row"><span>No. Resi</span><strong>${rcpNo}</strong></div>
+          <div class="receipt-row"><span>Invoice</span><strong>${inv.id}</strong></div>
+          <div class="receipt-row"><span>Waktu Lunas</span><span>${paidAt}</span></div>
+          <div class="receipt-row"><span>Pelanggan</span><strong>${inv.customerName}</strong></div>
+          <div class="receipt-row"><span>Item</span><span>${inv.item}</span></div>
+          <div class="receipt-row"><span>Metode</span><span>${inv.method}</span></div>
+          <div class="receipt-total"><span>Total Lunas</span><span>${EKStore.formatRupiah(inv.amount)}</span></div>
+        `;
+        const waText = [
+          "RESI PEMBAYARAN ELISABETH'S KITCHEN",
+          '====================================',
+          'No. Resi   : ' + rcpNo,
+          'Invoice    : ' + inv.id,
+          'Pelanggan  : ' + inv.customerName,
+          'Item       : ' + inv.item,
+          'Total      : ' + EKStore.formatRupiah(inv.amount),
+          'Status     : LUNAS (' + paidAt + ')',
+          '====================================',
+          'Terima kasih telah berlangganan di Elisabeth\'s Kitchen.'
+        ].join('\n');
+        let waPhone = (cust && cust.phone) ? String(cust.phone).replace(/\D/g, '') : '';
+        if (waPhone.startsWith('0')) waPhone = '62' + waPhone.slice(1);
+        document.getElementById('owner-btn-wa').href = EKWa.buildUrl(waText, waPhone || undefined);
+        oModal.classList.add('is-open');
+      };
+      document.getElementById('owner-btn-print').addEventListener('click', () => {
+        document.body.classList.add('printing-receipt');
+        window.print();
+        document.body.classList.remove('printing-receipt');
+      });
+      document.getElementById('owner-btn-close').addEventListener('click', () => oModal.classList.remove('is-open'));
+    }
+  </script>
+</body>
+</html>

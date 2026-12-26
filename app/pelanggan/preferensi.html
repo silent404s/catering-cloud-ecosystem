@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Preferensi & Alergi — Elisabeth's Kitchen</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/app/shared/style.css">
+</head>
+<body>
+  <div class="app-shell">
+    <aside id="app-sidebar" class="app-sidebar"></aside>
+    <div class="app-main">
+      <header id="app-topbar" class="app-topbar"></header>
+      <main class="app-content">
+        <div class="notice notice-ok">
+          <strong>Dual Input Support:</strong> Preferensi ini langsung masuk ke <strong>Kitchen Manifest Dapur Subuh</strong>. Untuk orang tua/lansia yang kesulitan mengisi, Admin CS juga dapat membantu mencentangkannya dari panel Admin.
+        </div>
+
+        <form id="pref-form" class="panel" style="display:grid;gap:20px;">
+          <div class="field">
+            <label for="pref-spice">1. Tingkat Pedas</label>
+            <select id="pref-spice">
+              <option value="normal">Normal</option>
+              <option value="non-pedas-balita">Non-Pedas Balita (Kaldu Bening Tanpa Cabai)</option>
+              <option value="pedas-ekstra">Pedas Ekstra</option>
+            </select>
+          </div>
+          <label class="check-item"><input type="checkbox" id="pref-sambal"> Sambal Selalu Dipisah (Cup 25ml Terpisah)</label>
+
+          <div>
+            <strong style="display:block;margin-bottom:8px;">2. Pantangan Protein (Substitusi Otomatis Dapur)</strong>
+            <div class="check-grid">
+              <label class="check-item"><input type="checkbox" name="meat" value="no-beef"> Tidak Makan Sapi (Ganti Ayam/Telur)</label>
+              <label class="check-item"><input type="checkbox" name="meat" value="no-seafood"> Tidak Makan Seafood/Ikan (Ganti Ayam/Tahu)</label>
+              <label class="check-item"><input type="checkbox" name="meat" value="no-offal"> Tidak Makan Jeroan</label>
+              <label class="check-item"><input type="checkbox" name="meat" value="chicken-egg-only"> Hanya Ayam & Telur</label>
+            </div>
+          </div>
+
+          <div>
+            <strong style="display:block;margin-bottom:8px;">3. Kesehatan & Medis</strong>
+            <div class="check-grid">
+              <label class="check-item"><input type="checkbox" name="health" value="gerd-friendly"> Ramah GERD / Rendah Asam</label>
+              <label class="check-item"><input type="checkbox" name="health" value="low-salt"> Rendah Garam (Hipertensi)</label>
+              <label class="check-item"><input type="checkbox" name="health" value="low-sugar"> Rendah Gula (Diabetes)</label>
+              <label class="check-item"><input type="checkbox" name="health" value="soft-texture"> Tekstur Lembut (Lansia)</label>
+            </div>
+          </div>
+
+          <div>
+            <strong style="display:block;margin-bottom:8px;">4. Alergi Khusus</strong>
+            <div class="check-grid">
+              <label class="check-item"><input type="checkbox" name="allergy" value="seafood-shrimp"> Alergi Seafood / Udang</label>
+              <label class="check-item"><input type="checkbox" name="allergy" value="peanut"> Alergi Kacang Tanah</label>
+              <label class="check-item"><input type="checkbox" name="allergy" value="egg"> Alergi Telur</label>
+              <label class="check-item"><input type="checkbox" name="allergy" value="dairy"> Alergi Susu / Dairy</label>
+            </div>
+          </div>
+
+          <div class="field">
+            <label for="pref-notes">5. Catatan Instruksi Dapur</label>
+            <textarea id="pref-notes" placeholder="Contoh: Anak balita alergi udang, mohon sup tanpa kaldu ebi"></textarea>
+          </div>
+
+          <div>
+            <button type="submit" class="btn btn-primary">Simpan Preferensi ke Dapur</button>
+          </div>
+          <div id="pref-msg"></div>
+        </form>
+      </main>
+    </div>
+  </div>
+
+  <script src="/app/shared/storage.js"></script>
+  <script src="/app/shared/auth.js"></script>
+  <script src="/app/shared/shell.js"></script>
+  <script>
+    const session = EKShell.mount('pelanggan', 'Preferensi Makanan & Alergi');
+    if (session) {
+      const customers = EKStore.get(EKStore.KEYS.CUSTOMERS, []);
+      const idx = customers.findIndex(c => c.id === session.customerId);
+      const me = customers[idx >= 0 ? idx : 0];
+      const p = me.preferences || {};
+
+      document.getElementById('pref-spice').value = p.spiceLevel || 'normal';
+      document.getElementById('pref-sambal').checked = !!p.sambalSeparated;
+      document.getElementById('pref-notes').value = p.customNotes || '';
+      document.querySelectorAll('input[name="meat"]').forEach(el => { el.checked = (p.meatRestrictions || []).includes(el.value); });
+      document.querySelectorAll('input[name="health"]').forEach(el => { el.checked = (p.healthDiet || []).includes(el.value); });
+      document.querySelectorAll('input[name="allergy"]').forEach(el => { el.checked = (p.allergies || []).includes(el.value); });
+
+      document.getElementById('pref-form').addEventListener('submit', (e) => {
+        e.preventDefault();
+        me.preferences = {
+          spiceLevel: document.getElementById('pref-spice').value,
+          sambalSeparated: document.getElementById('pref-sambal').checked,
+          meatRestrictions: [...document.querySelectorAll('input[name="meat"]:checked')].map(i => i.value),
+          healthDiet: [...document.querySelectorAll('input[name="health"]:checked')].map(i => i.value),
+          allergies: [...document.querySelectorAll('input[name="allergy"]:checked')].map(i => i.value),
+          customNotes: document.getElementById('pref-notes').value.trim()
+        };
+        customers[idx >= 0 ? idx : 0] = me;
+        EKStore.set(EKStore.KEYS.CUSTOMERS, customers);
+        EKStore.appendAudit(session.name, 'pelanggan', 'UPDATE_PREFERENCES', me.id, 'Memperbarui preferensi & alergi makanan');
+        document.getElementById('pref-msg').innerHTML = '<div class="notice notice-ok">Preferensi berhasil disimpan dan langsung tersinkron ke Kitchen Manifest Dapur Subuh.</div>';
+      });
+    }
+  </script>
+</body>
+</html>

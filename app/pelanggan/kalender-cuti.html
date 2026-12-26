@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Kalender & Cuti — Elisabeth's Kitchen</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/app/shared/style.css">
+</head>
+<body>
+  <div class="app-shell">
+    <aside id="app-sidebar" class="app-sidebar"></aside>
+    <div class="app-main">
+      <header id="app-topbar" class="app-topbar"></header>
+      <main class="app-content">
+        <div class="notice notice-ok">
+          <strong>Cuti Reguler Auto-Approve:</strong> Pengajuan cuti H-1 sebelum pukul <strong>20.00 WIB</strong> otomatis disetujui tanpa menunggu Admin dan kuota Anda mundur +1 hari. Untuk cuti darurat lewat jam 20.00 WIB, klik tombol Cuti Darurat agar langsung masuk ke Chat Admin CS.
+        </div>
+
+        <section class="panel">
+          <div class="panel-head">
+            <h2>Menu Hari Ini & Besok</h2>
+            <div style="display:flex;gap:8px;">
+              <button type="button" id="view-compact" class="btn btn-primary btn-sm">Tampilan Compact</button>
+              <button type="button" id="view-full" class="btn btn-secondary btn-sm">Menu Lengkap</button>
+            </div>
+          </div>
+          <div class="grid-2">
+            <div class="kpi-card">
+              <div class="kpi-label">Menu Hari Ini</div>
+              <strong>Ayam Goreng Lengkuas</strong>
+              <div class="kpi-sub">Tahu Tempe Bacem · Sayur Asem Jakarta · Sup Jagung Manis</div>
+            </div>
+            <div class="kpi-card">
+              <div class="kpi-label">Menu Besok</div>
+              <strong>Empal Gepuk Daging (Pengganti Ayam utk Pantang Sapi)</strong>
+              <div class="kpi-sub">Perkedel Kentang · Tumis Buncis Wortel · Soto Ayam Bening</div>
+            </div>
+          </div>
+        </section>
+
+        <section class="panel">
+          <div class="panel-head">
+            <h2>Ajukan Cuti Makan</h2>
+            <span class="badge badge-info">Libur Default: Sabtu & Minggu</span>
+          </div>
+          <form id="cuti-form" class="form-grid">
+            <div class="field">
+              <label for="cuti-date">Pilih Tanggal Cuti</label>
+              <input id="cuti-date" type="date" required value="2026-12-29">
+            </div>
+            <div class="field">
+              <label for="cuti-type">Jenis Pengajuan</label>
+              <select id="cuti-type">
+                <option value="reguler">Cuti Reguler (H-1 sebelum 20.00 WIB — Auto-Approve)</option>
+                <option value="darurat">Cuti Darurat (Lewat 20.00 WIB — Masuk Chat Admin)</option>
+              </select>
+            </div>
+            <div class="field is-full">
+              <label for="cuti-reason">Catatan (Opsional untuk reguler, wajib untuk darurat)</label>
+              <input id="cuti-reason" type="text" placeholder="Contoh: Keluarga sedang ke luar kota">
+            </div>
+            <div class="field is-full">
+              <button type="submit" class="btn btn-primary">Simpan Pengajuan Cuti</button>
+            </div>
+          </form>
+          <div id="cuti-feedback" style="margin-top:14px;"></div>
+        </section>
+
+        <section class="panel">
+          <div class="panel-head">
+            <h2>Riwayat Cuti & Libur Dapur</h2>
+          </div>
+          <div id="cuti-history" class="table-wrap"></div>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <script src="/app/shared/storage.js"></script>
+  <script src="/app/shared/auth.js"></script>
+  <script src="/app/shared/shell.js"></script>
+  <script>
+    const session = EKShell.mount('pelanggan', 'Kalender & Saklar Cuti');
+    if (session) {
+      const renderHistory = () => {
+        const list = EKStore.get(EKStore.KEYS.CUTI, []).filter(x => x.customerId === session.customerId);
+        const menuCal = EKStore.get(EKStore.KEYS.MENU, { customHolidays: [] });
+        document.getElementById('cuti-history').innerHTML = `
+          <p style="font-size:0.9rem;color:var(--ink-soft);margin-top:0;">Libur Nasional / Custom Dapur aktif: <strong>${(menuCal.customHolidays || []).join(', ') || 'Tidak ada'}</strong> (tidak memotong kuota).</p>
+          <table class="data-table">
+            <thead><tr><th>Tanggal</th><th>Jenis</th><th>Status</th><th>Waktu Pengajuan</th></tr></thead>
+            <tbody>
+              ${list.map(c => `
+                <tr>
+                  <td><strong>${c.date}</strong></td>
+                  <td>${c.type === 'reguler' ? 'Reguler (H-1)' : 'Darurat (>20.00)'}</td>
+                  <td><span class="badge ${c.status.includes('APPROVED') ? 'badge-ok' : 'badge-warn'}">${c.status}</span></td>
+                  <td>${c.createdAt}</td>
+                </tr>
+              `).join('') || '<tr><td colspan="4">Belum ada pengajuan cuti.</td></tr>'}
+            </tbody>
+          </table>
+        `;
+      };
+
+      document.getElementById('cuti-form').addEventListener('submit', (e) => {
+        e.preventDefault();
+        const date = document.getElementById('cuti-date').value;
+        const type = document.getElementById('cuti-type').value;
+        const reason = document.getElementById('cuti-reason').value.trim();
+        const dt = new Date(date + 'T00:00:00');
+        const dow = dt.getDay();
+        const fb = document.getElementById('cuti-feedback');
+
+        if (dow === 0 || dow === 6) {
+          fb.innerHTML = '<div class="notice">Tanggal tersebut adalah hari Sabtu/Minggu (dapur memang libur, kuota Anda tidak terpotong).</div>';
+          return;
+        }
+
+        const list = EKStore.get(EKStore.KEYS.CUTI, []);
+        const id = 'CUTI-' + String(Date.now()).slice(-4);
+        if (type === 'reguler') {
+          list.unshift({ id, customerId: session.customerId, customerName: session.name, date, type, reason, status: 'APPROVED_AUTO', createdAt: EKStore.nowWIB() });
+          EKStore.set(EKStore.KEYS.CUTI, list);
+          EKStore.appendAudit(session.name, 'pelanggan', 'CUTI_AUTO_APPROVE', id, 'Cuti reguler tanggal ' + date + ' disetujui otomatis');
+          fb.innerHTML = `<div class="notice notice-ok">Cuti tanggal <strong>${date}</strong> disetujui otomatis! Kuota makan Anda otomatis bergeser +1 hari.</div>`;
+          renderHistory();
+        } else {
+          list.unshift({ id, customerId: session.customerId, customerName: session.name, date, type, reason: reason || 'Darurat', status: 'PENDING_ADMIN', createdAt: EKStore.nowWIB() });
+          EKStore.set(EKStore.KEYS.CUTI, list);
+          const chats = EKStore.get(EKStore.KEYS.CHATS, []);
+          chats.unshift({
+            id: 'CHAT-' + String(Date.now()).slice(-4),
+            tab: 'pelanggan',
+            context: 'layanan',
+            customerId: session.customerId,
+            senderName: session.name,
+            phoneMasked: EKStore.maskPhone(session.phone),
+            claimedBy: null,
+            cutiTicketId: id,
+            messages: [{ from: 'user', text: `[TIKET CUTI DARURAT] Tanggal ${date}. Alasan: ${reason || 'Keperluan mendadak'}`, time: EKStore.nowWIB() }]
+          });
+          EKStore.set(EKStore.KEYS.CHATS, chats);
+          window.location.href = '/app/pelanggan/chat';
+        }
+      });
+
+      renderHistory();
+    }
+  </script>
+</body>
+</html>

@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Rekap Wadah ke Dapur — Elisabeth's Kitchen</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/app/shared/style.css">
+</head>
+<body>
+  <div class="app-shell">
+    <aside id="app-sidebar" class="app-sidebar"></aside>
+    <div class="app-main">
+      <header id="app-topbar" class="app-topbar"></header>
+      <main class="app-content">
+        <section class="panel">
+          <div class="panel-head">
+            <h2>Serah Terima Rantang Kosong Akhir Shift</h2>
+            <button type="button" id="btn-submit-rekap" class="btn btn-primary btn-sm">Kirim Rekap ke Dapur</button>
+          </div>
+          <div id="rekap-table" class="table-wrap"></div>
+          <div id="rekap-msg" style="margin-top:14px;"></div>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <script src="/app/shared/storage.js"></script>
+  <script src="/app/shared/auth.js"></script>
+  <script src="/app/shared/shell.js"></script>
+  <script>
+    const session = EKShell.mount('kurir', 'Rekap Wadah ke Dapur');
+    if (session) {
+      const pods = EKStore.get(EKStore.KEYS.POD, []).filter(p => p.courierId === session.courierId && p.packagingType === 'rantang');
+      document.getElementById('rekap-table').innerHTML = `
+        <table class="data-table">
+          <thead><tr><th>Pelanggan</th><th>Rantang Ditarik</th><th>Waktu Tarik</th><th>Status</th></tr></thead>
+          <tbody>
+            ${pods.map(p => `
+              <tr>
+                <td><strong>${p.customerName}</strong></td>
+                <td>${p.rantangRetrieved} Rantang</td>
+                <td>${p.timestamp}</td>
+                <td><span class="badge ${p.rantangRetrieved > 0 ? 'badge-ok' : 'badge-danger'}">${p.rantangRetrieved > 0 ? 'BERHASIL DITARIK' : 'PELANGGAN LUPA TARUH'}</span></td>
+              </tr>
+            `).join('') || '<tr><td colspan="4">Belum ada rantang ditarik hari ini.</td></tr>'}
+          </tbody>
+        </table>
+      `;
+
+      document.getElementById('btn-submit-rekap').addEventListener('click', () => {
+        EKStore.appendAudit(session.name, 'kurir', 'SUBMIT_RANTANG_REKAP', session.courierId, 'Menyerahkan rekap rantang kosong akhir shift ke Tim Dapur');
+        document.getElementById('rekap-msg').innerHTML = '<div class="notice notice-ok">Rekap wadah telah dikirim ke Mode Dapur (Terima Rantang) untuk verifikasi pencucian.</div>';
+      });
+    }
+  </script>
+</body>
+</html>

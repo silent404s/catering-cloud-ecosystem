@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Dashboard Bisnis Owner — Elisabeth's Kitchen</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/app/shared/style.css">
+</head>
+<body>
+  <div class="app-shell">
+    <aside id="app-sidebar" class="app-sidebar"></aside>
+    <div class="app-main">
+      <header id="app-topbar" class="app-topbar"></header>
+      <main class="app-content">
+        <section class="kpi-grid" id="owner-kpis"></section>
+
+        <div class="grid-2">
+          <section class="panel">
+            <div class="panel-head">
+              <h2>Revenue & Sebaran Pelanggan per Zona</h2>
+              <span class="badge badge-accent">Jakarta & Tangerang</span>
+            </div>
+            <div id="zone-table" class="table-wrap"></div>
+          </section>
+
+          <section class="panel">
+            <div class="panel-head">
+              <h2>Ringkasan Review & Kualitas Dapur</h2>
+              <a href="/app/dapur/" class="btn btn-secondary btn-sm">Lihat Kitchen Manifest</a>
+            </div>
+            <div id="owner-qc"></div>
+          </section>
+        </div>
+      </main>
+    </div>
+  </div>
+
+  <script src="/app/shared/storage.js"></script>
+  <script src="/app/shared/auth.js"></script>
+  <script src="/app/shared/shell.js"></script>
+  <script>
+    const session = EKShell.mount('owner', 'Dashboard Bisnis & Omset (Owner)');
+    if (session) {
+      const customers = EKStore.get(EKStore.KEYS.CUSTOMERS, []);
+      const invoices = EKStore.get(EKStore.KEYS.INVOICES, []);
+      const reviews = EKStore.get(EKStore.KEYS.REVIEWS, []);
+      const paidTotal = invoices.filter(i => i.status === 'PAID').reduce((s, i) => s + Number(i.amount), 0);
+      const ltvTotal = customers.reduce((s, c) => s + Number(c.ltv || 0), 0);
+      const trialCount = customers.filter(c => c.status === 'trial').length;
+      const avgRating = reviews.length ? (reviews.reduce((s, r) => s + r.rating, 0) / reviews.length).toFixed(2) : '5.00';
+
+      document.getElementById('owner-kpis').innerHTML = `
+        <div class="kpi-card"><div class="kpi-label">Omset Terverifikasi (Bulan Ini)</div><div class="kpi-val">${EKStore.formatRupiah(paidTotal)}</div><div class="kpi-sub">Auto-reconcile QRIS & VA</div></div>
+        <div class="kpi-card"><div class="kpi-label">Total Lifetime Value (LTV)</div><div class="kpi-val">${EKStore.formatRupiah(ltvTotal)}</div><div class="kpi-sub">Dari ${customers.length} akun sampel</div></div>
+        <div class="kpi-card"><div class="kpi-label">Pelanggan Trial Aktif</div><div class="kpi-val">${trialCount} Akun</div><div class="kpi-sub">Potensi konversi ke bulanan</div></div>
+        <div class="kpi-card"><div class="kpi-label">Rata-Rata Rating Harian</div><div class="kpi-val">${avgRating} / 5.0</div><div class="kpi-sub">${reviews.filter(r => r.status === 'SKIP').length} laporan perbaikan dapur</div></div>
+      `;
+
+      const byZone = {};
+      customers.forEach(c => {
+        byZone[c.city] = byZone[c.city] || { count: 0, ltv: 0 };
+        byZone[c.city].count += 1;
+        byZone[c.city].ltv += Number(c.ltv || 0);
+      });
+
+      document.getElementById('zone-table').innerHTML = `
+        <table class="data-table">
+          <thead><tr><th>Kota / Wilayah</th><th>Jumlah Akun</th><th>Akumulasi LTV</th></tr></thead>
+          <tbody>
+            ${Object.entries(byZone).map(([city, d]) => `<tr><td><strong>${city}</strong></td><td>${d.count}</td><td>${EKStore.formatRupiah(d.ltv)}</td></tr>`).join('')}
+          </tbody>
+        </table>
+      `;
+
+      const skipped = reviews.filter(r => r.status === 'SKIP');
+      document.getElementById('owner-qc').innerHTML = `
+        <p>Total review masuk: <strong>${reviews.length}</strong> · ACC Tayang Website: <strong>${reviews.filter(r => r.status === 'ACC').length}</strong> · Masuk Pipeline Perbaikan: <strong>${skipped.length}</strong>.</p>
+        <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:14px;">
+          <a href="/app/owner/audit-rantang" class="btn btn-primary btn-sm">Cek Audit Rantang & Refund</a>
+          <a href="/app/owner/audit-log" class="btn btn-secondary btn-sm">Buka Audit Log Keamanan</a>
+        </div>
+      `;
+    }
+  </script>
+</body>
+</html>

@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Referral & Pengaturan Akun — Elisabeth's Kitchen</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/app/shared/style.css">
+</head>
+<body>
+  <div class="app-shell">
+    <aside id="app-sidebar" class="app-sidebar"></aside>
+    <div class="app-main">
+      <header id="app-topbar" class="app-topbar"></header>
+      <main class="app-content">
+        <div class="grid-2">
+          <section class="panel">
+            <div class="panel-head">
+              <h2>Ajak Teman (Kode Referral Anda)</h2>
+              <span class="badge badge-accent">Bonus Rp 75.000</span>
+            </div>
+            <p>Bagikan kode di bawah ini ke teman atau tetangga di Jakarta & Tangerang. Saat mereka berlangganan, Anda dan teman Anda sama-sama mendapat voucher Rp 75.000.</p>
+            <div class="kpi-card" style="margin-bottom:14px;">
+              <div class="kpi-label">Kode Referral Pribadi</div>
+              <div class="kpi-val" id="ref-code">RATNA-EK842</div>
+            </div>
+            <div style="display:flex;gap:10px;flex-wrap:wrap;">
+              <button type="button" id="btn-copy-ref" class="btn btn-secondary">Salin Kode</button>
+              <a id="btn-wa-ref" href="#" target="_blank" rel="noopener noreferrer" class="btn btn-primary">Bagikan via WhatsApp</a>
+            </div>
+          </section>
+
+          <section class="panel">
+            <div class="panel-head">
+              <h2>Optimasi Memori & Privasi (UU PDP)</h2>
+              <span class="badge badge-info">Smart Cache ≤ 25 MB</span>
+            </div>
+            <p>Aset inti aplikasi tetap offline-first. Anda dapat membersihkan cache media sementara kapan saja tanpa keluar dari akun.</p>
+            <div style="display:grid;gap:10px;">
+              <button type="button" id="btn-purge-cache" class="btn btn-secondary">Bersihkan Cache Media Sementara</button>
+              <button type="button" id="btn-export-data" class="btn btn-secondary">Unduh Salinan Data Pribadi (JSON — UU PDP)</button>
+              <button type="button" id="btn-delete-acc" class="btn btn-danger">Ajukan Hapus Akun Permanen (Play Store & UU PDP)</button>
+            </div>
+            <div id="acc-msg" style="margin-top:14px;"></div>
+            <p style="margin-top:16px;font-size:0.88rem;"><a href="/privacy" style="text-decoration:underline;">Kebijakan Privasi</a> · <a href="/terms" style="text-decoration:underline;">Syarat & Ketentuan</a></p>
+          </section>
+        </div>
+      </main>
+    </div>
+  </div>
+
+  <script src="/app/shared/storage.js"></script>
+  <script src="/app/shared/auth.js"></script>
+  <script src="/app/shared/wa-helper.js"></script>
+  <script src="/app/shared/shell.js"></script>
+  <script>
+    const session = EKShell.mount('pelanggan', 'Referral & Pengaturan Akun');
+    if (session) {
+      const me = EKStore.get(EKStore.KEYS.CUSTOMERS, []).find(c => c.id === session.customerId);
+      const code = me ? me.referralCode : 'EK-MEMBER';
+      document.getElementById('ref-code').textContent = code;
+      document.getElementById('btn-wa-ref').href = EKWa.buildUrl(EKWa.formatReferralMessage(code));
+
+      document.getElementById('btn-copy-ref').addEventListener('click', () => {
+        navigator.clipboard?.writeText(code);
+        document.getElementById('acc-msg').innerHTML = '<div class="notice notice-ok">Kode referral ' + code + ' berhasil disalin.</div>';
+      });
+
+      document.getElementById('btn-purge-cache').addEventListener('click', () => {
+        if (navigator.serviceWorker && navigator.serviceWorker.controller) {
+          navigator.serviceWorker.controller.postMessage({ type: 'PURGE_MEDIA_CACHE' });
+        }
+        document.getElementById('acc-msg').innerHTML = '<div class="notice notice-ok">Cache media sementara telah dibersihkan. Sesi login Anda tetap aman.</div>';
+      });
+
+      document.getElementById('btn-export-data').addEventListener('click', () => {
+        const blob = new Blob([JSON.stringify(me, null, 2)], { type: 'application/json' });
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(blob);
+        a.download = 'data-pribadi-' + code + '.json';
+        a.click();
+      });
+
+      document.getElementById('btn-delete-acc').addEventListener('click', () => {
+        if (confirm('Ajukan penghapusan akun permanen sesuai UU PDP? Data identitas akan dihapus maks 14 hari kerja setelah penyelesaian rantang/deposit.')) {
+          EKStore.appendAudit(session.name, 'pelanggan', 'REQUEST_ACCOUNT_DELETION', session.customerId, 'Pengajuan hapus akun mandiri (UU PDP)');
+          document.getElementById('acc-msg').innerHTML = '<div class="notice notice-danger">Permintaan penghapusan akun telah dicatat di Audit Log & diteruskan ke tim privasi.</div>';
+        }
+      });
+    }
+  </script>
+</body>
+</html>

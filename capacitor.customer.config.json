@@ -1,0 +1,13 @@
+{
+  "appId": "com.elisabethskitchen.app",
+  "appName": "Elisabeth's Kitchen",
+  "webDir": "app",
+  "versionName": "1.1.0",
+  "versionCode": 2,
+  "android": {
+    "minWebViewVersion": 100,
+    "allowMixedContent": false,
+    "backgroundColor": "#F3F0EB"
+  },
+  "notes": "Profil Play Store Publik (App Pelanggan). Tanpa izin Background Location agar lolos review Google Play Store."
+}

@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Master Data Pelanggan (Owner) — Elisabeth's Kitchen</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/app/shared/style.css">
+</head>
+<body>
+  <div class="app-shell">
+    <aside id="app-sidebar" class="app-sidebar"></aside>
+    <div class="app-main">
+      <header id="app-topbar" class="app-topbar"></header>
+      <main class="app-content">
+        <section class="panel">
+          <div class="panel-head">
+            <h2>Master Database Pelanggan (Akses Penuh Owner Only)</h2>
+            <button type="button" id="btn-export-csv" class="btn btn-primary btn-sm">Export CSV (Tercatat di Audit Log)</button>
+          </div>
+          <div id="master-table" class="table-wrap"></div>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <script src="/app/shared/storage.js"></script>
+  <script src="/app/shared/auth.js"></script>
+  <script src="/app/shared/shell.js"></script>
+  <script>
+    const session = EKShell.mount('owner', 'Master Data Lengkap Pelanggan');
+    if (session) {
+      const list = EKStore.get(EKStore.KEYS.CUSTOMERS, []);
+      document.getElementById('master-table').innerHTML = `
+        <table class="data-table">
+          <thead><tr><th>ID & Nama</th><th>No. HP Asli (Owner Only)</th><th>Alamat Lengkap</th><th>Paket & LTV</th><th>Deposit</th></tr></thead>
+          <tbody>
+            ${list.map(c => `
+              <tr>
+                <td><strong>${c.name}</strong><br><span style="font-size:0.84rem;color:var(--ink-soft);">${c.id} · Sejak ${c.since}</span></td>
+                <td><strong>${c.phone}</strong></td>
+                <td>${c.city} — ${c.district}<br><span style="font-size:0.84rem;">${c.addressDetail}</span></td>
+                <td>${c.packageType}<br>LTV: <strong>${EKStore.formatRupiah(c.ltv)}</strong></td>
+                <td>${EKStore.formatRupiah(c.depositPaid)}</td>
+              </tr>
+            `).join('')}
+          </tbody>
+        </table>
+      `;
+
+      document.getElementById('btn-export-csv').addEventListener('click', () => {
+        const headers = ['ID', 'Nama', 'Phone', 'Kota', 'Kecamatan', 'Paket', 'KuotaSisa', 'LTV', 'Deposit'];
+        const rows = list.map(c => [c.id, `"${c.name}"`, c.phone, `"${c.city}"`, `"${c.district}"`, `"${c.packageType}"`, c.quotaRemaining, c.ltv, c.depositPaid].join(','));
+        const csv = [headers.join(','), ...rows].join('\n');
+        const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(blob);
+        a.download = 'elisabeths-kitchen-customers.csv';
+        a.click();
+        EKStore.appendAudit(session.name, 'owner', 'EXPORT_CUSTOMERS_CSV', 'customers', `Export ${list.length} data pelanggan ke CSV`);
+      });
+    }
+  </script>
+</body>
+</html>

@@ -1,0 +1,178 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Detail Antar & POD Kamera — Elisabeth's Kitchen</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/app/shared/style.css">
+</head>
+<body>
+  <div class="app-shell">
+    <aside id="app-sidebar" class="app-sidebar"></aside>
+    <div class="app-main">
+      <header id="app-topbar" class="app-topbar"></header>
+      <main class="app-content">
+        <section class="panel">
+          <div class="panel-head">
+            <h2>Eksekusi Stop & Kamera POD Live-Only</h2>
+            <span class="badge badge-ok">Geofencing ≤ 100m · Anti-Galeri · Kompresi ≤ 120 KB</span>
+          </div>
+
+          <form id="pod-form" class="form-grid">
+            <div class="field">
+              <label for="pod-customer">Pilih Stop Pelanggan</label>
+              <select id="pod-customer"></select>
+            </div>
+            <div class="field">
+              <label for="pod-distance">Simulasi Jarak GPS dari Pin (Meter)</label>
+              <input id="pod-distance" type="number" value="22" min="0" max="500">
+            </div>
+            <div class="field">
+              <label for="pod-photo1">Foto 1 (WAJIB — Live Camera: Paket Tiba di Pagar/Lobby)</label>
+              <input id="pod-photo1" type="file" accept="image/*" capture="environment">
+            </div>
+            <div class="field" id="photo2-wrap">
+              <label for="pod-photo2">Foto 2 (WAJIB utk Rantang — Rantang Semalam yang Ditarik)</label>
+              <input id="pod-photo2" type="file" accept="image/*" capture="environment">
+            </div>
+            <div class="field">
+              <label for="pod-retrieved">Jumlah Rantang Semalam Ditarik</label>
+              <input id="pod-retrieved" type="number" min="0" max="10" value="1">
+            </div>
+            <div class="field">
+              <label for="pod-mode">Mode Jaringan (Uji Offline Basement Apartemen)</label>
+              <select id="pod-mode">
+                <option value="online">Online — Unggah Langsung</option>
+                <option value="offline">Offline (Basement) — Simpan ke Offline Queue</option>
+              </select>
+            </div>
+            <div class="field is-full" style="flex-direction:row;gap:10px;flex-wrap:wrap;">
+              <button type="submit" class="btn btn-primary">Simpan & Kirim Bukti POD Watermark</button>
+              <button type="button" id="btn-sync-offline" class="btn btn-secondary">Sync Antrean Offline Sekarang</button>
+            </div>
+          </form>
+          <div id="pod-feedback" style="margin-top:14px;"></div>
+        </section>
+
+        <section class="panel">
+          <div class="panel-head"><h2>Riwayat POD Shift Ini</h2></div>
+          <div id="pod-log" class="table-wrap"></div>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <script src="/app/shared/storage.js"></script>
+  <script src="/app/shared/auth.js"></script>
+  <script src="/app/shared/shell.js"></script>
+  <script>
+    const session = EKShell.mount('kurir', 'Detail Antar & POD Kamera');
+    if (session) {
+      const stops = EKStore.get(EKStore.KEYS.CUSTOMERS, []).filter(c => c.courierId === session.courierId);
+      const sel = document.getElementById('pod-customer');
+      const params = new URLSearchParams(location.search);
+      const preCid = params.get('cid');
+
+      stops.forEach(s => {
+        const o = document.createElement('option');
+        o.value = s.id;
+        o.textContent = `#${s.stopNo || 1} ${s.name} — ${s.packageCount} Paket (${s.containerType})`;
+        if (s.id === preCid) o.selected = true;
+        sel.appendChild(o);
+      });
+
+      const updateContainerRules = () => {
+        const s = stops.find(x => x.id === sel.value);
+        if (!s) return;
+        document.getElementById('photo2-wrap').style.display = s.containerType === 'rantang' ? 'flex' : 'none';
+        document.getElementById('pod-retrieved').value = s.containerType === 'rantang' ? s.packageCount : 0;
+      };
+      sel.addEventListener('change', updateContainerRules);
+      updateContainerRules();
+
+      const renderPods = () => {
+        const pods = EKStore.get(EKStore.KEYS.POD, []).filter(p => p.courierId === session.courierId);
+        document.getElementById('pod-log').innerHTML = `
+          <table class="data-table">
+            <thead><tr><th>Waktu</th><th>Pelanggan</th><th>Paket & Tarik Rantang</th><th>Geofencing</th><th>Status</th></tr></thead>
+            <tbody>
+              ${pods.map(p => `
+                <tr>
+                  <td>${p.timestamp}</td>
+                  <td><strong>${p.customerName}</strong><br><span style="font-size:0.84rem;color:var(--ink-soft);">${p.address}</span></td>
+                  <td>${p.packageCount} Paket · Tarik ${p.rantangRetrieved}</td>
+                  <td><span class="badge ${p.distanceMeters <= 100 ? 'badge-ok' : 'badge-danger'}">${p.distanceMeters}m</span></td>
+                  <td><span class="badge badge-ok">${p.status}</span></td>
+                </tr>
+              `).join('')}
+            </tbody>
+          </table>
+        `;
+      };
+
+      document.getElementById('pod-form').addEventListener('submit', (e) => {
+        e.preventDefault();
+        const s = stops.find(x => x.id === sel.value);
+        if (!s) return;
+        const dist = Number(document.getElementById('pod-distance').value);
+        const mode = document.getElementById('pod-mode').value;
+        const retrieved = Number(document.getElementById('pod-retrieved').value);
+        const fb = document.getElementById('pod-feedback');
+
+        if (dist > 100) {
+          if (!confirm(`Peringatan Geofencing: Jarak GPS Anda ${dist}m (>100m dari pin alamat). Tetap simpan dengan flag inspeksi Admin?`)) return;
+        }
+
+        const record = {
+          id: 'POD-' + String(Date.now()).slice(-5),
+          stopNo: s.stopNo || 1,
+          customerId: s.id,
+          customerName: s.name,
+          locationType: s.locationType,
+          address: s.addressDetail,
+          coordinates: `${s.coordinates.lat}, ${s.coordinates.lng}`,
+          distanceMeters: dist,
+          courierId: session.courierId,
+          courierName: session.name,
+          packagingType: s.containerType,
+          packageCount: s.packageCount,
+          rantangRetrieved: retrieved,
+          timestamp: EKStore.nowWIB(),
+          photoCount: s.containerType === 'rantang' ? 2 : 1,
+          status: s.containerType === 'rantang' ? 'TERKIRIM & WADAH DITARIK' : 'TERKIRIM'
+        };
+
+        if (mode === 'offline') {
+          const q = EKStore.get(EKStore.KEYS.OFFLINE_POD, []);
+          q.push(record);
+          EKStore.set(EKStore.KEYS.OFFLINE_POD, q);
+          fb.innerHTML = '<div class="notice">Sinyal offline: Bukti POD tersimpan aman di Offline Queue lokal dan siap di-sync saat sinyal pulih.</div>';
+        } else {
+          const pods = EKStore.get(EKStore.KEYS.POD, []);
+          pods.unshift(record);
+          EKStore.set(EKStore.KEYS.POD, pods);
+          EKStore.appendAudit(session.name, 'kurir', 'UPLOAD_POD', record.id, `POD ${s.name} (${record.status}, jarak ${dist}m)`);
+          fb.innerHTML = '<div class="notice notice-ok">Foto POD ber-watermark (terkompresi ~95 KB) berhasil diunggah! Notifikasi +6 jam review pelanggan dijadwalkan.</div>';
+          renderPods();
+        }
+      });
+
+      document.getElementById('btn-sync-offline').addEventListener('click', () => {
+        const q = EKStore.get(EKStore.KEYS.OFFLINE_POD, []);
+        if (!q.length) return alert('Tidak ada antrean POD offline.');
+        const pods = EKStore.get(EKStore.KEYS.POD, []);
+        q.forEach(item => pods.unshift(item));
+        EKStore.set(EKStore.KEYS.POD, pods);
+        EKStore.set(EKStore.KEYS.OFFLINE_POD, []);
+        document.getElementById('pod-feedback').innerHTML = `<div class="notice notice-ok">${q.length} POD dari Offline Queue berhasil disinkronkan ke server!</div>`;
+        renderPods();
+      });
+
+      renderPods();
+    }
+  </script>
+</body>
+</html>

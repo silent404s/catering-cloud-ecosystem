@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Review Makanan Harian — Elisabeth's Kitchen</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/app/shared/style.css">
+</head>
+<body>
+  <div class="app-shell">
+    <aside id="app-sidebar" class="app-sidebar"></aside>
+    <div class="app-main">
+      <header id="app-topbar" class="app-topbar"></header>
+      <main class="app-content">
+        <section class="panel">
+          <div class="panel-head">
+            <h2>Nilai Masakan Hari Ini</h2>
+            <span class="badge badge-info">Menu: Ayam Goreng Lengkuas + Sayur Asem + Sup Jagung</span>
+          </div>
+          <form id="rev-form" style="display:grid;gap:18px;">
+            <div class="field">
+              <label for="rev-rating">Rating Keseluruhan (1–5 Bintang)</label>
+              <select id="rev-rating">
+                <option value="5">5 Bintang — Sangat Enak & Memuaskan</option>
+                <option value="4">4 Bintang — Enak</option>
+                <option value="3">3 Bintang — Cukup (Ada Catatan)</option>
+                <option value="2">2 Bintang — Kurang Sesuai</option>
+                <option value="1">1 Bintang — Perlu Perbaikan Segera</option>
+              </select>
+            </div>
+            <div>
+              <strong id="tag-heading" style="display:block;margin-bottom:8px;">Pilih Tag Positif (Bisa lebih dari 1)</strong>
+              <div id="tag-grid" class="check-grid"></div>
+            </div>
+            <div class="field">
+              <label for="rev-comment">Komentar Singkat (Opsional)</label>
+              <textarea id="rev-comment" placeholder="Bagikan kesan rasa, porsi, atau pengiriman hari ini..."></textarea>
+            </div>
+            <div>
+              <button type="submit" class="btn btn-primary">Kirim Review Harian</button>
+            </div>
+          </form>
+          <div id="rev-msg" style="margin-top:14px;"></div>
+        </section>
+
+        <section class="panel">
+          <div class="panel-head"><h2>Riwayat Review Anda</h2></div>
+          <div id="rev-history" class="table-wrap"></div>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <script src="/app/shared/storage.js"></script>
+  <script src="/app/shared/auth.js"></script>
+  <script src="/app/shared/shell.js"></script>
+  <script>
+    const session = EKShell.mount('pelanggan', 'Review Makanan Harian');
+    if (session) {
+      const ratingEl = document.getElementById('rev-rating');
+      const tagGrid = document.getElementById('tag-grid');
+      const tagHeading = document.getElementById('tag-heading');
+
+      const renderTags = () => {
+        const r = Number(ratingEl.value);
+        const list = r >= 4 ? EKStore.REVIEW_TAGS.positive : EKStore.REVIEW_TAGS.issues;
+        tagHeading.textContent = r >= 4 ? 'Pilih Tag Positif (Rating 4–5)' : 'Pilih Kategori Masalah (Masuk Pipeline Perbaikan Dapur)';
+        tagGrid.innerHTML = list.map(t => `<label class="check-item"><input type="checkbox" name="rtag" value="${t.code}"> [${t.code}] ${t.label}</label>`).join('');
+      };
+
+      const renderHistory = () => {
+        const list = EKStore.get(EKStore.KEYS.REVIEWS, []).filter(r => r.customerId === session.customerId);
+        document.getElementById('rev-history').innerHTML = `
+          <table class="data-table">
+            <thead><tr><th>Tanggal</th><th>Menu</th><th>Rating</th><th>Komentar</th><th>Status Moderasi</th></tr></thead>
+            <tbody>
+              ${list.map(r => `
+                <tr>
+                  <td>${r.date}</td>
+                  <td>${r.menu}</td>
+                  <td><strong>${r.rating}/5</strong></td>
+                  <td>${r.comment || '-'}</td>
+                  <td><span class="badge ${r.status === 'ACC' ? 'badge-ok' : r.status === 'SKIP' ? 'badge-warn' : 'badge-info'}">${r.status}</span></td>
+                </tr>
+              `).join('') || '<tr><td colspan="5">Belum ada review.</td></tr>'}
+            </tbody>
+          </table>
+        `;
+      };
+
+      ratingEl.addEventListener('change', renderTags);
+      renderTags();
+      renderHistory();
+
+      document.getElementById('rev-form').addEventListener('submit', (e) => {
+        e.preventDefault();
+        const reviews = EKStore.get(EKStore.KEYS.REVIEWS, []);
+        const newRev = {
+          id: 'REV-' + String(Date.now()).slice(-4),
+          customerId: session.customerId,
+          customerName: session.name,
+          since: 'Januari 2025',
+          rating: Number(ratingEl.value),
+          tags: [...document.querySelectorAll('input[name="rtag"]:checked')].map(i => i.value),
+          comment: document.getElementById('rev-comment').value.trim() || 'Sesuai tag pilihan.',
+          menu: 'Ayam Goreng Lengkuas + Sayur Asem + Sup Jagung Manis',
+          date: new Date().toLocaleDateString('id-ID', { day: '2-digit', month: 'long', year: 'numeric' }),
+          status: 'PENDING'
+        };
+        reviews.unshift(newRev);
+        EKStore.set(EKStore.KEYS.REVIEWS, reviews);
+        document.getElementById('rev-comment').value = '';
+        document.getElementById('rev-msg').innerHTML = '<div class="notice notice-ok">Terima kasih! Review Anda sudah masuk ke Inbox Moderasi Admin CS (badge Sudah Review aktif).</div>';
+        renderHistory();
+      });
+    }
+  </script>
+</body>
+</html>

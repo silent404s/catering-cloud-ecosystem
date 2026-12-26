@@ -1,0 +1,342 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Live Chat CS (4 Admin & WABA Masked) — Elisabeth's Kitchen</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/app/shared/style.css">
+</head>
+<body>
+  <div class="app-shell">
+    <aside id="app-sidebar" class="app-sidebar"></aside>
+    <div class="app-main">
+      <header id="app-topbar" class="app-topbar"></header>
+      <main class="app-content">
+        <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+          <button type="button" class="btn btn-primary btn-sm tab-btn" data-tab="pelanggan">Tab 1: Pelanggan</button>
+          <button type="button" class="btn btn-secondary btn-sm tab-btn" data-tab="baru">Tab 2: Pengguna Baru</button>
+          <button type="button" class="btn btn-secondary btn-sm tab-btn" data-tab="kurir">Tab 3: Kurir</button>
+          <span class="badge badge-ok" style="margin-left:auto;">WABA Masked Active · Nomor HP Asli Tersembunyi</span>
+        </div>
+
+        <section class="chat-layout">
+          <div id="chat-list" class="chat-list"></div>
+          <div class="chat-box">
+            <div id="chat-header" style="padding:14px 18px;border-bottom:1px solid var(--border);display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;"></div>
+            <div id="chat-messages" class="chat-messages"></div>
+            <div style="padding:10px 14px;border-top:1px solid var(--border);background:var(--bg);position:relative;">
+              <div id="hash-menu" style="display:none;position:absolute;left:14px;right:14px;bottom:100%;max-height:260px;overflow-y:auto;background:#FFFFFF;border:1px solid #CBD5E1;border-radius:8px;box-shadow:0 8px 24px rgba(15,23,42,0.12);z-index:30;"></div>
+              <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px;flex-wrap:wrap;">
+                <span style="font-size:0.78rem;font-weight:600;color:var(--ink-soft);">Auto-Text: ketik <strong>#</strong> di kolom pesan (misal <code>#halo</code>, <code>#menu</code>, <code>#harga</code>, <code>#maaf</code>, <code>#tutup</code>) atau klik tombol:</span>
+                <button type="button" id="btn-add-autotext" class="btn btn-secondary btn-sm">+ Tambah #Template</button>
+              </div>
+              <div id="autotext-bar" style="display:flex;gap:6px;flex-wrap:wrap;"></div>
+            </div>
+            <form id="admin-reply-form" class="chat-compose" style="flex-direction:column;gap:8px;">
+              <div id="enter-confirm-bar" style="display:none;padding:7px 12px;border-radius:6px;background:#FEF9C3;color:#713F12;border:1px solid #FDE047;font-size:0.82rem;font-weight:600;">
+                Konfirmasi Kirim: Tekan <strong>Enter</strong> sekali lagi untuk KIRIM · <strong>Shift+Enter</strong> untuk baris baru · <strong>Esc</strong> untuk batal
+              </div>
+              <div style="display:flex;gap:10px;width:100%;">
+                <textarea id="admin-reply-input" rows="3" required placeholder="Ketik # untuk Auto-Text · Enter (2x konfirmasi) untuk kirim · Shift+Enter baris baru..." style="flex:1;padding:8px 12px;border:1px solid #CBD5E1;border-radius:6px;resize:vertical;"></textarea>
+                <div style="display:flex;flex-direction:column;gap:6px;">
+                  <button type="submit" class="btn btn-primary btn-sm">Kirim</button>
+                  <button type="button" id="btn-copy-reply" class="btn btn-secondary btn-sm">Salin</button>
+                </div>
+              </div>
+            </form>
+          </div>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <script src="/app/shared/storage.js"></script>
+  <script src="/app/shared/auth.js"></script>
+  <script src="/app/shared/shell.js"></script>
+  <script>
+    const session = EKShell.mount('admin', 'Live Chat CS (4 Admin & WABA)');
+    if (session) {
+      let activeTab = 'pelanggan';
+      let activeChatId = null;
+
+      const render = () => {
+        const chats = EKStore.get(EKStore.KEYS.CHATS, []);
+        const filtered = chats.filter(c => c.tab === activeTab);
+        if (!activeChatId || !filtered.some(c => c.id === activeChatId)) {
+          activeChatId = filtered[0] ? filtered[0].id : null;
+        }
+
+        document.getElementById('chat-list').innerHTML = filtered.map(c => `
+          <button type="button" class="chat-item ${c.id === activeChatId ? 'is-active' : ''}" onclick="selectChat('${c.id}')">
+            <div style="display:flex;justify-content:space-between;gap:6px;margin-bottom:4px;">
+              <strong>${c.senderName}</strong>
+              <span class="badge ${c.context === 'keluhan' ? 'badge-danger' : c.context === 'layanan' ? 'badge-ok' : 'badge-info'}">${c.context.toUpperCase()}</span>
+            </div>
+            <div style="font-size:0.84rem;color:var(--ink-soft);">Kontak: ${c.phoneMasked} · ${c.claimedBy ? 'Ditangani: ' + c.claimedBy : 'Belum Ditangani'}</div>
+          </button>
+        `).join('') || '<div style="padding:18px;color:var(--ink-soft);">Tidak ada chat di tab ini.</div>';
+
+        const current = chats.find(c => c.id === activeChatId);
+        const header = document.getElementById('chat-header');
+        const msgBox = document.getElementById('chat-messages');
+
+        if (!current) {
+          header.innerHTML = '<span>Pilih percakapan</span>';
+          msgBox.innerHTML = '';
+          return;
+        }
+
+        header.innerHTML = `
+          <div>
+            <strong>${current.senderName}</strong> <span style="font-size:0.86rem;color:var(--ink-soft);">(${current.phoneMasked})</span>
+            <div style="font-size:0.84rem;color:var(--ink-soft);">Handler: <strong>${current.claimedBy || 'Belum Di-Claim'}</strong></div>
+          </div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;">
+            ${!current.claimedBy ? `<button type="button" class="btn btn-secondary btn-sm" onclick="claimChat('${current.id}')">Claim Chat</button>` : `<button type="button" class="btn btn-secondary btn-sm" onclick="handoverChat('${current.id}')">Handover ke Admin Lain</button>`}
+            ${current.cutiTicketId ? `<button type="button" class="btn btn-ok btn-sm" onclick="accCuti('${current.id}','${current.cutiTicketId}')">ACC Cuti Darurat</button>` : ''}
+          </div>
+        `;
+
+        msgBox.innerHTML = current.messages.map(m => `
+          <div class="bubble ${m.from === 'admin' ? 'bubble-admin' : 'bubble-user'}">
+            <div><strong>${m.from === 'admin' ? (m.adminName || 'Admin') : current.senderName}</strong></div>
+            <div class="bubble-text">${String(m.text || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')}</div>
+            <span class="bubble-time">${m.time}</span>
+          </div>
+        `).join('');
+        msgBox.scrollTop = msgBox.scrollHeight;
+      };
+
+      window.selectChat = (id) => { activeChatId = id; render(); };
+
+      window.claimChat = (id) => {
+        const chats = EKStore.get(EKStore.KEYS.CHATS, []);
+        const c = chats.find(x => x.id === id);
+        if (!c) return;
+        c.claimedBy = session.name;
+        EKStore.set(EKStore.KEYS.CHATS, chats);
+        render();
+      };
+
+      window.handoverChat = (id) => {
+        const chats = EKStore.get(EKStore.KEYS.CHATS, []);
+        const c = chats.find(x => x.id === id);
+        if (!c) return;
+        c.claimedBy = c.claimedBy === 'Admin Diana' ? 'Admin Siti' : 'Admin Diana';
+        EKStore.set(EKStore.KEYS.CHATS, chats);
+        EKStore.appendAudit(session.name, session.role, 'CHAT_HANDOVER', id, 'Handover ke ' + c.claimedBy);
+        render();
+      };
+
+      window.accCuti = (chatId, ticketId) => {
+        const cutis = EKStore.get(EKStore.KEYS.CUTI, []);
+        const t = cutis.find(x => x.id === ticketId);
+        if (t) { t.status = 'APPROVED_BY_ADMIN'; EKStore.set(EKStore.KEYS.CUTI, cutis); }
+        const chats = EKStore.get(EKStore.KEYS.CHATS, []);
+        const c = chats.find(x => x.id === chatId);
+        if (c) {
+          c.claimedBy = c.claimedBy || session.name;
+          c.cutiTicketId = null;
+          c.messages.push({ from: 'admin', adminName: session.name, text: '[CUTI DARURAT DI-ACC] Jadwal makan berhasil dicoret dan kuota Anda diundur otomatis +1 hari.', time: EKStore.nowWIB() });
+          EKStore.set(EKStore.KEYS.CHATS, chats);
+        }
+        EKStore.appendAudit(session.name, session.role, 'ACC_CUTI_DARURAT', ticketId, 'Menyetujui cuti darurat pelanggan');
+        render();
+      };
+
+      document.querySelectorAll('.tab-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          document.querySelectorAll('.tab-btn').forEach(b => { b.classList.remove('btn-primary'); b.classList.add('btn-secondary'); });
+          btn.classList.remove('btn-secondary'); btn.classList.add('btn-primary');
+          activeTab = btn.dataset.tab;
+          activeChatId = null;
+          render();
+        });
+      });
+
+      document.getElementById('admin-reply-form').addEventListener('submit', (e) => {
+        e.preventDefault();
+        if (!activeChatId) return;
+        const input = document.getElementById('admin-reply-input');
+        const text = input.value.trim();
+        if (!text) return;
+        const chats = EKStore.get(EKStore.KEYS.CHATS, []);
+        const c = chats.find(x => x.id === activeChatId);
+        if (!c) return;
+        if (!c.claimedBy) c.claimedBy = session.name;
+        c.messages.push({ from: 'admin', adminName: session.name, text, time: EKStore.nowWIB() });
+        EKStore.set(EKStore.KEYS.CHATS, chats);
+        input.value = '';
+        render();
+      });
+
+      const buildAutoTextContent = (tpl) => {
+        if (tpl.type === 'dynamic_menu') {
+          const today = EKStore.DEFAULT_MENUS[0];
+          const tomorrow = EKStore.DEFAULT_MENUS[1];
+          return [
+            "MENU ELISABETH'S KITCHEN",
+            `Hari Ini : ${today.main} + ${today.side} + ${today.veg} + ${today.soup}`,
+            `Besok    : ${tomorrow.main} + ${tomorrow.side} + ${tomorrow.veg} + ${tomorrow.soup}`,
+            'Tersedia versi Non-Pedas Balita & sambal dipisah. Cek jadwal lengkap 1 bulan di aplikasi/website kami.'
+          ].join('\n');
+        }
+        if (tpl.type === 'dynamic_packages') {
+          const p = (EKStore.get(EKStore.KEYS.SETTINGS, {}).prices) || {};
+          return [
+            "DAFTAR PAKET & HARGA ELISABETH'S KITCHEN",
+            `- Paket Trial 3 Hari : ${EKStore.formatRupiah(p.trial3 || 295000)} (tanpa deposit)`,
+            `- Paket Trial 5 Hari : ${EKStore.formatRupiah(p.trial5 || 475000)} (tanpa deposit)`,
+            `- Paket Personal (1 Org, 20 hr) : ${EKStore.formatRupiah(p.personal1 || 1150000)}`,
+            `- Paket 2 Orang (20 hr) : ${EKStore.formatRupiah(p.family2 || 1650000)}`,
+            `- Paket 3 Orang (20 hr) : ${EKStore.formatRupiah(p.family3 || 2100000)}`,
+            `- Paket 4 Orang (20 hr) : ${EKStore.formatRupiah(p.family4 || 2500000)}`,
+            'Deposit rantang stainless 304: Rp 150.000 (dikembalikan 100%).'
+          ].join('\n');
+        }
+        if (tpl.type === 'dynamic_promo') {
+          const vs = EKStore.get(EKStore.KEYS.VOUCHERS, []).filter(v => v.active);
+          return "PROMO & VOUCHER AKTIF SAAT INI:\n" +
+            (vs.map(v => `- Kode ${v.code}: Potongan ${EKStore.formatRupiah(v.discount)} (${v.title})`).join('\n') || 'Hubungi admin untuk promo perpanjangan bulan ini.');
+        }
+        return tpl.text || '';
+      };
+
+      const replyInput = document.getElementById('admin-reply-input');
+      const replyForm = document.getElementById('admin-reply-form');
+      const confirmBar = document.getElementById('enter-confirm-bar');
+      const hashMenu = document.getElementById('hash-menu');
+      let hashMatches = [];
+      let hashIndex = 0;
+      let awaitingEnterConfirm = false;
+      let confirmTimer = null;
+
+      const resetEnterConfirm = () => {
+        awaitingEnterConfirm = false;
+        if (confirmBar) confirmBar.style.display = 'none';
+        if (confirmTimer) { clearTimeout(confirmTimer); confirmTimer = null; }
+      };
+
+      const renderAutoTexts = () => {
+        const list = EKStore.get(EKStore.KEYS.AUTOTEXT, []);
+        const quickCodes = ['#halo', '#menu', '#harga', '#trial', '#promo', '#cuti', '#maaf', '#tutup'];
+        const quickList = list.filter(t => quickCodes.includes(t.code)).concat(list.filter(t => !quickCodes.includes(t.code)).slice(0, 4));
+        document.getElementById('autotext-bar').innerHTML = quickList.map(t =>
+          `<button type="button" class="btn btn-secondary btn-sm" onclick="insertAutoText('${t.id}')"><strong>${t.code || ''}</strong> ${t.title}</button>`
+        ).join('');
+      };
+
+      window.insertAutoText = (id, replaceHash) => {
+        const tpl = EKStore.get(EKStore.KEYS.AUTOTEXT, []).find(t => t.id === id);
+        if (!tpl) return;
+        const content = buildAutoTextContent(tpl);
+        if (replaceHash) {
+          replyInput.value = replyInput.value.replace(/#[^\s]*$/, content);
+        } else {
+          replyInput.value = replyInput.value.trim() ? (replyInput.value.trimEnd() + '\n\n' + content) : content;
+        }
+        hashMenu.style.display = 'none';
+        replyInput.focus();
+      };
+
+      const renderHashMenu = () => {
+        if (!hashMatches.length) {
+          hashMenu.style.display = 'none';
+          return;
+        }
+        hashMenu.innerHTML = hashMatches.map((t, idx) => `
+          <button type="button" onclick="insertAutoText('${t.id}', true)" style="width:100%;text-align:left;padding:9px 12px;border:none;border-bottom:1px solid #F1F5F9;background:${idx === hashIndex ? '#FDF2F4' : '#FFFFFF'};cursor:pointer;display:flex;justify-content:space-between;align-items:center;gap:10px;">
+            <span><strong style="color:#7C2D3E;">${t.code}</strong> — ${t.title}</span>
+            <span class="badge badge-info">${t.cat || 'Custom'}</span>
+          </button>
+        `).join('');
+        hashMenu.style.display = 'block';
+      };
+
+      replyInput.addEventListener('input', () => {
+        resetEnterConfirm();
+        const m = replyInput.value.match(/#([^\s]*)$/);
+        if (!m) {
+          hashMenu.style.display = 'none';
+          return;
+        }
+        const q = m[1].toLowerCase();
+        const all = EKStore.get(EKStore.KEYS.AUTOTEXT, []);
+        hashMatches = all.filter(t =>
+          (t.code || '').toLowerCase().includes(q) ||
+          (t.title || '').toLowerCase().includes(q) ||
+          (t.cat || '').toLowerCase().includes(q)
+        );
+        hashIndex = 0;
+        renderHashMenu();
+      });
+
+      replyInput.addEventListener('keydown', (e) => {
+        if (hashMenu.style.display === 'block' && hashMatches.length) {
+          if (e.key === 'ArrowDown') {
+            e.preventDefault();
+            hashIndex = (hashIndex + 1) % hashMatches.length;
+            renderHashMenu();
+          } else if (e.key === 'ArrowUp') {
+            e.preventDefault();
+            hashIndex = (hashIndex - 1 + hashMatches.length) % hashMatches.length;
+            renderHashMenu();
+          } else if (e.key === 'Enter' || e.key === 'Tab') {
+            e.preventDefault();
+            window.insertAutoText(hashMatches[hashIndex].id, true);
+          } else if (e.key === 'Escape') {
+            hashMenu.style.display = 'none';
+          }
+          return;
+        }
+
+        if (e.key === 'Escape' && awaitingEnterConfirm) {
+          e.preventDefault();
+          resetEnterConfirm();
+          return;
+        }
+
+        if (e.key === 'Enter' && !e.shiftKey) {
+          e.preventDefault();
+          if (!replyInput.value.trim()) return;
+          if (!awaitingEnterConfirm) {
+            awaitingEnterConfirm = true;
+            if (confirmBar) confirmBar.style.display = 'block';
+            confirmTimer = setTimeout(resetEnterConfirm, 4500);
+          } else {
+            resetEnterConfirm();
+            replyForm.requestSubmit();
+          }
+        }
+      });
+
+      document.getElementById('btn-add-autotext').addEventListener('click', () => {
+        let code = prompt('Kode shortcut (diawali #, contoh: #ongkir):');
+        if (!code) return;
+        code = code.trim().toLowerCase();
+        if (!code.startsWith('#')) code = '#' + code;
+        const title = prompt('Judul template (contoh: Info Ongkir Gratis):');
+        if (!title) return;
+        const text = prompt('Isi pesan template (bisa pakai \\n untuk baris baru):');
+        if (!text) return;
+        const list = EKStore.get(EKStore.KEYS.AUTOTEXT, []);
+        list.push({ id: 'AT-' + String(Date.now()).slice(-4), code, cat: 'Custom', title: title.trim(), text: text.replace(/\\n/g, '\n').trim() });
+        EKStore.set(EKStore.KEYS.AUTOTEXT, list);
+        renderAutoTexts();
+      });
+
+      document.getElementById('btn-copy-reply').addEventListener('click', () => {
+        const val = document.getElementById('admin-reply-input').value.trim();
+        if (val) navigator.clipboard?.writeText(val);
+      });
+
+      window.addEventListener('storage', render);
+      renderAutoTexts();
+      render();
+    }
+  </script>
+</body>
+</html>

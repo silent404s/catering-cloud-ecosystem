@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Dashboard Kurir — Elisabeth's Kitchen</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/app/shared/style.css">
+</head>
+<body>
+  <div class="app-shell">
+    <aside id="app-sidebar" class="app-sidebar"></aside>
+    <div class="app-main">
+      <header id="app-topbar" class="app-topbar"></header>
+      <main class="app-content">
+        <section class="kpi-grid" id="kurir-kpis"></section>
+
+        <div class="grid-2">
+          <section class="panel">
+            <div class="panel-head">
+              <h2>Aksi Shift Pengantaran</h2>
+              <span class="badge badge-ok" id="gps-badge">GPS Lock · Online</span>
+            </div>
+            <p>Klaster aktif: <strong id="kurir-cluster">Jakarta Selatan — Kemang</strong></p>
+            <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:14px;">
+              <a href="/app/kurir/marathon" class="btn btn-primary">Mulai Mode Marathon</a>
+              <a href="/app/kurir/pod" class="btn btn-secondary">Antar & Foto POD</a>
+              <a href="/app/kurir/rekap-wadah" class="btn btn-secondary">Rekap Wadah ke Dapur</a>
+            </div>
+          </section>
+
+          <section class="panel">
+            <div class="panel-head">
+              <h2>Kendala Lapangan & Rescue Kurir</h2>
+              <span class="badge badge-danger">Darurat</span>
+            </div>
+            <p>Jika ban bocor, motor mogok, atau sakit di tengah shift, tekan tombol di bawah agar Admin & Owner segera memindahkan sisa stop Anda ke kurir backup.</p>
+            <button type="button" id="btn-rescue" class="btn btn-danger">Kirim Sinyal Minta Rescue Kurir</button>
+            <div id="rescue-msg" style="margin-top:12px;"></div>
+          </section>
+        </div>
+      </main>
+    </div>
+  </div>
+
+  <script src="/app/shared/storage.js"></script>
+  <script src="/app/shared/auth.js"></script>
+  <script src="/app/shared/shell.js"></script>
+  <script>
+    const session = EKShell.mount('kurir', 'Dashboard Shift Kurir');
+    if (session) {
+      const stops = EKStore.get(EKStore.KEYS.CUSTOMERS, []).filter(c => c.courierId === session.courierId);
+      const totalPkg = stops.reduce((s, c) => s + Number(c.packageCount || 1), 0);
+      const rantangCnt = stops.filter(c => c.containerType === 'rantang').reduce((s, c) => s + Number(c.packageCount || 1), 0);
+      const dispCnt = totalPkg - rantangCnt;
+      const offlineQ = EKStore.get(EKStore.KEYS.OFFLINE_POD, []);
+      const aptCnt = stops.filter(c => c.locationType === 'apartment').length;
+
+      document.getElementById('kurir-cluster').textContent = session.cluster || 'Jakarta Selatan — Kemang';
+      document.getElementById('kurir-kpis').innerHTML = `
+        <div class="kpi-card"><div class="kpi-label">Total Rumah vs Paket Fisik</div><div class="kpi-val">${stops.length} Stop / ${totalPkg} Paket</div><div class="kpi-sub">Multi-paket terdeteksi otomatis</div></div>
+        <div class="kpi-card"><div class="kpi-label">Rantang vs Sekali Pakai</div><div class="kpi-val">${rantangCnt} / ${dispCnt}</div><div class="kpi-sub">Rantang wajib 2 foto POD</div></div>
+        <div class="kpi-card"><div class="kpi-label">Tipe Lokasi</div><div class="kpi-val">${stops.length - aptCnt} Rumah · ${aptCnt} Apt</div><div class="kpi-sub">Cek instruksi lobby apartemen</div></div>
+        <div class="kpi-card"><div class="kpi-label">Antrean Offline POD</div><div class="kpi-val">${offlineQ.length} Antrean</div><div class="kpi-sub">Auto-sync saat sinyal pulih</div></div>
+      `;
+
+      document.getElementById('btn-rescue').addEventListener('click', () => {
+        const couriers = EKStore.get(EKStore.KEYS.COURIERS, []);
+        const me = couriers.find(c => c.id === session.courierId);
+        if (me) { me.status = 'NEED_RESCUE'; EKStore.set(EKStore.KEYS.COURIERS, couriers); }
+        const chats = EKStore.get(EKStore.KEYS.CHATS, []);
+        chats.unshift({
+          id: 'CHAT-' + String(Date.now()).slice(-4),
+          tab: 'kurir',
+          context: 'keluhan',
+          senderName: session.name + ' (' + session.courierId + ')',
+          phoneMasked: session.courierId,
+          claimedBy: null,
+          messages: [{ from: 'user', text: '[RESCUE KURIR] Mohon bantuan pengalihan sisa stop karena kendala kendaraan di lapangan.', time: EKStore.nowWIB() }]
+        });
+        EKStore.set(EKStore.KEYS.CHATS, chats);
+        EKStore.appendAudit(session.name, 'kurir', 'REQUEST_RESCUE', session.courierId, 'Kurir meminta rescue/transfer sisa stop');
+        document.getElementById('rescue-msg').innerHTML = '<div class="notice notice-danger">Sinyal Rescue terkirim ke Admin CS & Dispatcher Owner!</div>';
+      });
+    }
+  </script>
+</body>
+</html>
